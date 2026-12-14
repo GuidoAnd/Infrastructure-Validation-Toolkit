@@ -1,16 +1,44 @@
 """Render human-readable results and export the same records as JSON."""
 
+from collections import Counter
 import json
-import sys
+
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 
 def print_results(results):
-    """Print one line per check, preserving order and metric details."""
-    for item in results:
-        details = json.dumps(item["details"]) if "details" in item else ""
-        print(f"[{item['status']}] {item['id']} ({item['type']}, "
-              f"{item['duration_ms']} ms) {item['message']}", details, sep=" " if details else "")
-    sys.stdout.flush()
+    """Show a table on terminals and one plain line per check in logs."""
+    console = Console()
+    styles = {"PASS": "green", "FAIL": "yellow", "ERROR": "bold red"}
+    if console.is_terminal:
+        table = Table("Status", "ID", "Type", "Time (ms)", "Message")
+        for item in results:
+            status = item["status"]
+            table.add_row(
+                Text(status, style=styles[status]), Text(item["id"]),
+                Text(item["type"]), Text(f"{item['duration_ms']:.3f}"),
+                Text(item["message"]),
+            )
+        console.print(table)
+    else:
+        for item in results:
+            line = (f"[{item['status']}] {item['id']} ({item['type']}, "
+                    f"{item['duration_ms']} ms) {item['message']}")
+            if "details" in item:
+                line += " " + json.dumps(item["details"])
+            print(line)
+
+    counts = Counter(item["status"] for item in results)
+    summary = Text("Summary:")
+    for status, style in styles.items():
+        summary.append(" ")
+        summary.append(f"{status}={counts[status]}", style=style)
+    if console.is_terminal:
+        console.print(summary)
+    else:
+        print(summary.plain, flush=True)
 
 
 def export_results(path, results):
