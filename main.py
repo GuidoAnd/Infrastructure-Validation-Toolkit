@@ -29,6 +29,7 @@ def main(argv=None):
         print_results(results)
         if args.output is not None:
             export_results(args.output, results)
+            print(f"JSON report saved to {args.output.absolute()}", flush=True)
     except FileExistsError:
         logger.error("Output already exists. Choose a new report path.")
         return 2
