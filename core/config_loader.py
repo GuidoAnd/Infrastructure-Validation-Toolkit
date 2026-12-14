@@ -1,0 +1,116 @@
+"""Load and validate all check definitions before execution."""
+
+import json
+import math
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from core.models import DEFAULT_TIMEOUT_SECONDS
+
+
+class ConfigError(ValueError):
+    """Describe a configuration problem without exposing target values."""
+
+
+_FIELDS = {
+    "http": {"url", "expected_status", "max_response_ms", "timeout"},
+    "tcp": {"host", "port", "timeout"},
+    "memory": {"max_usage_percent"},
+    "disk": {"path", "min_free_percent"},
+    "filesystem": {"path", "kind"},
+}
+
+
+def _object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ConfigError("Duplicate JSON object key.")
+        obj[key] = value
+    return obj
+
+
+def _text(check, key):
+    value = check.get(key)
+    if not isinstance(value, str) or not value.strip() or not value.isprintable():
+        raise ConfigError(f"{key} must be a nonempty printable string.")
+    return value
+
+
+def _number(check, key, minimum, maximum=None, *, integer=False):
+    value = check.get(key)
+    if type(value) not in (int, float) or (integer and type(value) is not int):
+        raise ConfigError(f"{key} must be {'an integer' if integer else 'a number'}.")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ConfigError(f"{key} must be finite.")
+    if value < minimum or (maximum is not None and value > maximum):
+        raise ConfigError(f"{key} is outside its allowed range.")
+
+
+def _validate(check):
+    if not isinstance(check, dict):
+        raise ConfigError("Expected a check object.")
+    _text(check, "id")
+    kind = _text(check, "type")
+    if kind not in _FIELDS:
+        raise ConfigError("Unknown check type.")
+    if check.keys() - (_FIELDS[kind] | {"id", "type"}):
+        raise ConfigError(f"Unexpected field for a {kind} check.")
+    if kind in ("http", "tcp"):
+        check.setdefault("timeout", DEFAULT_TIMEOUT_SECONDS)
+        _number(check, "timeout", 0)
+        if check["timeout"] == 0:
+            raise ConfigError("timeout must be positive.")
+    if kind == "http":
+        url = _text(check, "url")
+        try:
+            target = urlsplit(url)
+            port = target.port
+        except ValueError:
+            raise ConfigError("Invalid HTTP URL or port.") from None
+        if (target.scheme not in ("http", "https") or not target.hostname
+                or any(c.isspace() for c in target.netloc) or port == 0):
+            raise ConfigError("Expected an HTTP or HTTPS URL with a valid host.")
+        _number(check, "expected_status", 100, 599, integer=True)
+        _number(check, "max_response_ms", 0)
+    elif kind == "tcp":
+        host = _text(check, "host")
+        if any(c.isspace() or c in "/?#@" for c in host):
+            raise ConfigError("Expected a TCP hostname or address.")
+        _number(check, "port", 1, 65535, integer=True)
+    elif kind == "memory":
+        _number(check, "max_usage_percent", 0, 100)
+    else:
+        _text(check, "path")
+        if kind == "disk":
+            _number(check, "min_free_percent", 0, 100)
+        elif "kind" in check and check["kind"] not in ("file", "directory"):
+            raise ConfigError("kind must be file or directory.")
+
+
+def load_checks(path: Path):
+    """Return validated checks in input order, with network defaults applied."""
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_object)
+    except ConfigError:
+        raise
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ConfigError(f"Cannot read configuration ({type(exc).__name__}).") from None
+
+    if not isinstance(config, dict) or config.keys() != {"checks"}:
+        raise ConfigError("Expected an object containing the checks list.")
+    checks = config["checks"]
+    if not isinstance(checks, list) or not checks:
+        raise ConfigError("checks must be a nonempty list.")
+    ids = set()
+    for index, check in enumerate(checks):
+        try:
+            _validate(check)
+            if check["id"] in ids:
+                raise ConfigError("Duplicate check id.")
+            ids.add(check["id"])
+        except ConfigError as exc:
+            raise ConfigError(f"checks[{index}]: {exc}") from None
+    return checks
