@@ -1,6 +1,6 @@
 # Infrastructure Validation Toolkit
 
-IVT es una herramienta CLI de Python que permite ejecutar comprobaciones configurables de servicios e infraestructura, informar resultados y facilitar su consumo en automatizaciones.
+IVT es una herramienta de línea de comandos en Python para comprobar servicios e infraestructura según criterios definidos en un archivo JSON. Para un servicio HTTP, comprueba si la respuesta tiene el código de estado esperado y llega completa dentro del tiempo indicado. Para TCP, verifica si se puede establecer una conexión con el host y el puerto configurados. En el entorno donde se ejecuta, evalúa el uso de memoria, el espacio libre en disco y la existencia de archivos o directorios.
 
 
 ## Preparar el entorno
@@ -9,7 +9,7 @@ Desde la raíz del repositorio, con Python 3.13 o superior, crea y activa un ent
 
 ```sh
 python3 -m venv .venv
-.venv/bin/activate
+. .venv/bin/activate
 ```
 
 En Windows con PowerShell:
@@ -52,6 +52,7 @@ python main.py --config config.example.json --output results.json
 
 La terminal mostrará un resultado por check, en orden. `--output` es opcional y exportará los mismos resultados en JSON. Cada resultado incluirá `id`, `type`, `status`, `message` y `duration_ms`, con `details` opcional. La duración mide la ejecución del check. Un fallo individual permitirá continuar con el siguiente.
 
+
 | Código | Resultado |
 |---|---|
 | 0 | Todos los checks devuelven `PASS`. |
@@ -59,3 +60,9 @@ La terminal mostrará un resultado por check, en orden. `--output` es opcional y
 | 2 | Configuración inválida, algún `ERROR` que impidió evaluar un check, o fallo de ejecución o reporte. Si el destino existe, la CLI lo conservará e informará el conflicto. |
 
 El código 2 tiene prioridad sobre el 1. La suite prevista se ejecutará con `python -m pytest -q` y usará mocks, archivos temporales y servicios de loopback.
+
+## Versiones
+
+| Versión | Estado | Descripción |
+| --- | --- | --- |
+| v0.1 | En desarollo |La CLI prevista para v0.1 mostrará un resultado por comprobación e indicará si se cumple la condición (`PASS`), si se incumple (`FAIL`) o si un error impide evaluarla (`ERROR`). Un script podrá usar el código de salida para decidir si continúa una tarea y consultar el reporte JSON para identificar qué comprobación requiere atención.|
