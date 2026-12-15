@@ -8,7 +8,7 @@ from core.models import DEFAULT_TIMEOUT_SECONDS, elapsed_ms, result
 
 
 def check_http(check):
-    """Evaluate one validated HTTP check without exposing the URL in results."""
+    """Check HTTP status and latency without disclosing the URL."""
     start = monotonic_ns()
     try:
         with requests.get(
@@ -23,9 +23,15 @@ def check_http(check):
     except (requests.Timeout, requests.ConnectionError,
             requests.exceptions.ChunkedEncodingError,
             requests.exceptions.ContentDecodingError) as exc:
-        return result(check, start, "FAIL", f"HTTP request failed: {type(exc).__name__}")
+        return result(
+            check, start, "FAIL",
+            f"HTTP request failed: {type(exc).__name__}",
+        )
     except (requests.RequestException, OSError) as exc:
-        return result(check, start, "ERROR", f"Cannot evaluate HTTP: {type(exc).__name__}")
+        return result(
+            check, start, "ERROR",
+            f"Cannot evaluate HTTP: {type(exc).__name__}",
+        )
 
     passed = (status_code == check["expected_status"]
               and response_ms <= check["max_response_ms"])

@@ -31,6 +31,22 @@
       "type": "filesystem",
       "path": "README.md",
       "kind": "file"
+    },
+    {
+      "id": "local_cpu",
+      "type": "cpu",
+      "max_usage_percent": 85,
+      "interval_seconds": 1
+    },
+    {
+      "id": "project_read",
+      "type": "read",
+      "path": "README.md"
+    },
+    {
+      "id": "project_write",
+      "type": "write",
+      "path": "."
     }
   ]
 }

@@ -12,11 +12,15 @@ MEMORY = {"id": "ram", "type": "memory", "max_usage_percent": 90}
 DISK = {"id": "disk-a", "type": "disk", "path": ".", "min_free_percent": 10}
 
 
-@pytest.mark.parametrize("usage,status", [(89, "PASS"), (90, "PASS"), (91, "FAIL")])
+@pytest.mark.parametrize(
+    "usage,status", [(89, "PASS"), (90, "PASS"), (91, "FAIL")]
+)
 def test_memory(monkeypatch, usage, status):
-    monkeypatch.setattr(psutil, "virtual_memory",
-                        lambda: SimpleNamespace(percent=usage, total=16_000_000_000,
-                                                available=1_750_000_000))
+    """Check the inclusive RAM limit and decimal gigabytes."""
+    memory = SimpleNamespace(
+        percent=usage, total=16_000_000_000, available=1_750_000_000
+    )
+    monkeypatch.setattr(psutil, "virtual_memory", lambda: memory)
     record = check_memory(MEMORY)
     assert record["status"] == status
     assert record["details"]["usage_percent"] == usage
@@ -25,9 +29,13 @@ def test_memory(monkeypatch, usage, status):
     assert record["id"] == MEMORY["id"]
 
 
-@pytest.mark.parametrize("free,status", [(9, "FAIL"), (10, "PASS"), (11, "PASS")])
+@pytest.mark.parametrize(
+    "free,status", [(9, "FAIL"), (10, "PASS"), (11, "PASS")]
+)
 def test_disk(monkeypatch, free, status):
-    query = Mock(return_value=SimpleNamespace(free=free * 25_000_000, total=2_500_000_000))
+    """Compare available disk space with the inclusive minimum."""
+    usage = SimpleNamespace(free=free * 25_000_000, total=2_500_000_000)
+    query = Mock(return_value=usage)
     monkeypatch.setattr(psutil, "disk_usage", query)
     monkeypatch.setattr(psutil, "disk_partitions", lambda all: [])
     record = check_disk(DISK)
@@ -43,6 +51,7 @@ def test_disk(monkeypatch, free, status):
     (check_disk, DISK, "disk_usage", PermissionError()),
 ])
 def test_unavailable_metric(monkeypatch, function, check, query, error):
+    """Preserve the check ID on a failed system query."""
     monkeypatch.setattr(psutil, query, Mock(side_effect=error))
     record = function(check)
     assert record["id"] == check["id"]
@@ -50,12 +59,14 @@ def test_unavailable_metric(monkeypatch, function, check, query, error):
 
 
 def test_disk_without_capacity(monkeypatch):
+    """Handle a filesystem reporting zero capacity."""
     monkeypatch.setattr(psutil, "disk_usage",
                         lambda path: SimpleNamespace(total=0, free=0))
     assert check_disk(DISK)["status"] == "ERROR"
 
 
 def test_disk_mount_for_target(monkeypatch, tmp_path):
+    """Choose the most specific matching mount."""
     nested = tmp_path / "data"
     nested.mkdir()
     mounts = [SimpleNamespace(mountpoint=str(root), device=name)
@@ -71,9 +82,11 @@ def test_disk_mount_for_target(monkeypatch, tmp_path):
 
 
 def test_disk_inaccessible_mount_info(monkeypatch):
+    """Keep capacity results if mount metadata is unavailable."""
     monkeypatch.setattr(psutil, "disk_usage",
                         lambda path: SimpleNamespace(total=100, free=10))
-    monkeypatch.setattr(psutil, "disk_partitions", Mock(side_effect=PermissionError))
+    partitions = Mock(side_effect=PermissionError)
+    monkeypatch.setattr(psutil, "disk_partitions", partitions)
     record = check_disk(DISK)
     assert record["status"] == "PASS"
     for key in ("partition", "disk_name", "mountpoint"):

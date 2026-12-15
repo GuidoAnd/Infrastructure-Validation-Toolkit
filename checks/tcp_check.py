@@ -16,15 +16,28 @@ def check_tcp(check):
             timeout=check.get("timeout", DEFAULT_TIMEOUT_SECONDS),
         )
     except socket.gaierror as exc:
-        if exc.errno == getattr(socket, "EAI_SYSTEM", None) and exc.errno is not None:
-            return result(check, start, "ERROR", "Local name resolution failed.")
-        return result(check, start, "FAIL", "TCP hostname could not be resolved.")
+        if (exc.errno is not None
+                and exc.errno == getattr(socket, "EAI_SYSTEM", None)):
+            return result(
+                check, start, "ERROR",
+                "Local name resolution failed.",
+            )
+        return result(
+            check, start, "FAIL",
+            "TCP hostname could not be resolved.",
+        )
     except (TimeoutError, ConnectionError) as exc:
-        return result(check, start, "FAIL", f"TCP connection failed: {type(exc).__name__}")
+        return result(
+            check, start, "FAIL",
+            f"TCP connection failed: {type(exc).__name__}",
+        )
     except OSError as exc:
         if exc.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH):
             return result(check, start, "FAIL", "TCP endpoint is unreachable.")
-        return result(check, start, "ERROR", f"Cannot evaluate TCP: {type(exc).__name__}")
+        return result(
+            check, start, "ERROR",
+            f"Cannot evaluate TCP: {type(exc).__name__}",
+        )
     try:
         connection.close()
     except OSError as exc:

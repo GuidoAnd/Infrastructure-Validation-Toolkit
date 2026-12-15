@@ -5,12 +5,12 @@ import logging
 from pathlib import Path
 
 from core.config_loader import ConfigError, load_checks
-from core.reporter import export_results, print_results
+from core.reporter import export_results, print_results, print_saved_path
 from core.runner import exit_code, run_checks
 
 
 def main(argv=None):
-    """Validate configuration, execute checks and return the process exit code."""
+    """Validate input, run checks and return the exit code."""
     parser = argparse.ArgumentParser(description="Run infrastructure checks.")
     parser.add_argument("--config", required=True, type=Path,
                         help="JSON file containing the checks to execute")
@@ -29,13 +29,19 @@ def main(argv=None):
         print_results(results)
         if args.output is not None:
             export_results(args.output, results)
-            print(f"JSON report saved to {args.output.absolute()}", flush=True)
     except FileExistsError:
         logger.error("Output already exists. Choose a new report path.")
         return 2
     except (OSError, ValueError) as exc:
         logger.error("Cannot write results (%s).", type(exc).__name__)
         return 2
+    if args.output is not None:
+        try:
+            print_saved_path(args.output)
+        except (OSError, ValueError) as exc:
+            logger.error("JSON saved, but cannot display its path (%s).",
+                         type(exc).__name__)
+            return 2
     return exit_code(results)
 
 

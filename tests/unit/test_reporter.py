@@ -6,6 +6,7 @@ from core import reporter
 
 
 def test_interactive_results(monkeypatch, capsys):
+    """Match summary colors to table rows and preserve literal text."""
     console = Console(force_terminal=True, color_system="standard", width=100,
                       no_color=False)
     monkeypatch.setattr(reporter, "Console", lambda: console)
