@@ -4,7 +4,8 @@ IVT es una herramienta de línea de comandos en Python para comprobar servicios 
 
 ## Preparar el entorno
 
-IVT requiere **Python 3.13 o superior**. Version de Python minima funcional 3.12.
+IVT requiere **Python 3.12 o superior**. Se recomienda **Python 3.13**.
+
 Desde la raíz del repositorio, crea y activa un entorno virtual. En Linux o macOS:
 
 ```sh
@@ -26,7 +27,7 @@ python -m pip install -r requirements-dev.txt
 python -c "import requests, psutil, rich, pytest"
 ```
 
-Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `requests` para HTTP, `psutil` para las métricas locales y `rich` para presentar los resultados en la terminal. Las pruebas usan `pytest`.
+Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `requests` para HTTP, `psutil` para las métricas locales y `rich` para presentar los resultados en la terminal. Las pruebas usan `pytest`. Ambos archivos fijan las versiones de las dependencias directas.
 
 ## Ejecución
 
@@ -36,6 +37,14 @@ python main.py --config config.example.json --output results.json
 
 La opción `--config` indica la ruta del JSON. El [ejemplo completo](config.example.json) incluye ocho checks. Adapta los objetivos y umbrales a tu entorno. HTTP y TCP apuntan a un servicio local en el puerto 8000. El check `read` lee una muestra de `README.md` y `write` crea y elimina un archivo temporal en el directorio actual. Para exportar el informe, elige un nombre de archivo nuevo.
 La opción `--output` crea un archivo JSON con la lista `results`.
+
+## Limitaciones de uso
+
+El `timeout` HTTP limita las esperas de conexión y lectura. Un servidor que entrega datos lentamente puede mantener ocupado al proceso durante más tiempo. Si usas IVT en un pipeline, establece también un límite de duración para la tarea. El check HTTP carga la respuesta completa en memoria.
+
+En Docker o Podman, el uso y la disponibilidad de RAM pueden reflejar la memoria del host. Antes de elegir un umbral, comprueba si las cifras corresponden al límite de memoria del contenedor.
+
+Consulta las [limitaciones conocidas](docs/limitations.md) para interpretar las métricas, la compatibilidad y los errores de exportación.
 
 ## Documentación
 
@@ -57,4 +66,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 
 | Versión | Estado | Descripción |
 | --- | --- | --- |
-| v0.1 | En desarrollo | CLI con comprobaciones configurables, tabla de resultados, resumen por estado y exportación JSON. |
+| v0.1 | Publicada | CLI con comprobaciones configurables, tabla de resultados, resumen por estado y exportación JSON. |
