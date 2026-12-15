@@ -7,9 +7,18 @@ from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
 
+from rich import box
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+
+
+def _display(text):
+    """Escape unsupported characters only in the terminal representation."""
+    encoding = getattr(sys.stdout, "encoding", None)
+    if not encoding:
+        return text
+    return text.encode(encoding, "backslashreplace").decode(encoding)
 
 
 def print_results(results):
@@ -17,13 +26,16 @@ def print_results(results):
     console = Console()
     styles = {"PASS": "green", "FAIL": "yellow", "ERROR": "bold red"}
     if console.is_terminal:
-        table = Table("Status", "ID", "Type", "Time (ms)", "Message")
+        borders = box.HEAVY_HEAD if _display("┏") == "┏" else box.ASCII
+        table = Table("Status", "ID", "Type", "Time (ms)", "Message",
+                      box=borders)
         for item in results:
             status = item["status"]
             table.add_row(
-                Text(status, style=styles[status]), Text(item["id"]),
+                Text(status, style=styles[status]),
+                Text(_display(item["id"])),
                 Text(item["type"]), Text(f"{item['duration_ms']:.3f}"),
-                Text(item["message"]),
+                Text(_display(item["message"])),
             )
         console.print(table)
     else:
@@ -32,7 +44,7 @@ def print_results(results):
                     f"{item['duration_ms']} ms) {item['message']}")
             if "details" in item:
                 line += " " + json.dumps(item["details"])
-            print(line)
+            print(_display(line))
 
     counts = Counter(item["status"] for item in results)
     summary = Text("Summary:")
@@ -66,7 +78,4 @@ def export_results(path, results):
 def print_saved_path(path):
     """Escape characters that the output stream cannot represent."""
     message = f"JSON report saved to {path.absolute()}"
-    encoding = getattr(sys.stdout, "encoding", None)
-    if encoding:
-        message = message.encode(encoding, "backslashreplace").decode(encoding)
-    print(message, flush=True)
+    print(_display(message), flush=True)

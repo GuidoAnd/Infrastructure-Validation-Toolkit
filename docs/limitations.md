@@ -1,0 +1,56 @@
+# Limitaciones conocidas de IVT v0.1
+
+La prioridad indica el impacto potencial de cada limitación al usar los resultados en una automatización.
+
+## Prioridad media
+
+### Duración de las comprobaciones HTTP
+
+El parámetro `timeout` de Requests se aplica a la conexión y a las esperas entre lecturas. Si el servidor sigue enviando datos antes de agotar cada espera, la petición puede durar más que el timeout configurado. IVT evalúa `max_response_ms` cuando termina de recibir el cuerpo. Superar ese umbral durante la descarga no cancela la petición.
+
+Los checks se ejecutan en orden. Mientras una petición siga activa, los siguientes esperan. Antes de usar IVT como condición de despliegue, define una duración máxima para el paso del pipeline y cómo tratar su cancelación. [Implementación HTTP](../checks/http_check.py)
+
+### Memoria necesaria para HTTP
+
+Con `stream=False`, Requests carga el cuerpo completo en memoria. El consumo depende del tamaño de la respuesta, incluso cuando el código HTTP es inesperado. En equipos con poca RAM, elige un endpoint que devuelva una respuesta pequeña y de tamaño previsible. [Implementación HTTP](../checks/http_check.py)
+
+### Memoria en contenedores
+
+En Docker o Podman, `psutil.virtual_memory()` puede informar de la memoria del host. Un contenedor próximo a su límite de cgroups podría obtener `PASS` si el host aún dispone de suficiente memoria. Contrasta `total_gb`, `available_gb` y `usage_percent` con los límites y las métricas del contenedor antes de usar `max_usage_percent` para tomar decisiones. [Métricas del sistema](../checks/system_check.py)
+
+### Reproducibilidad de la instalación
+
+IVT fija las versiones de Requests, psutil, Rich y pytest. El instalador resuelve sus dependencias transitivas según el intérprete, la plataforma y los paquetes disponibles en el momento de la instalación. Dos entornos pueden diferir aunque se usen los mismos archivos de requisitos. [Dependencias de ejecución](../requirements.txt) y [desarrollo](../requirements-dev.txt)
+
+## Prioridad baja
+
+### Alcance de los resultados
+
+Una respuesta HTTP aceptada o una conexión TCP establecida acredita la condición configurada para ese destino en ese momento. La aplicación puede tener otras funciones o dependencias con fallos. Las métricas de CPU, RAM, disco y rutas corresponden al entorno donde se ejecuta IVT. La CPU se mide durante el intervalo configurado y pueden quedar picos fuera de la muestra. [Configuración](config.md)
+
+### Identificación del almacenamiento
+
+Los campos `partition`, `disk_name` y `mountpoint` son datos auxiliares. En LVM, RAID, overlayfs o entornos virtualizados pueden identificar un volumen lógico, una capa o un dispositivo virtual. El almacenamiento puede abarcar varios discos físicos. Si falta información de montaje, estos campos pueden valer `null`. [Consulta de disco](../checks/system_check.py)
+
+### Lectura y escritura
+
+El check `read` lee hasta 4096 bytes desde el inicio de un archivo regular. Un archivo vacío y legible puede devolver `PASS`. El check `write` escribe tres bytes en un archivo temporal, sincroniza y cierra el archivo. Cada check evalúa una operación independiente. El tamaño de estas muestras y la caché del sistema limitan su utilidad para estimar el rendimiento sostenido. [Acceso a archivos](../checks/filesystem_check.py)
+
+### Interrupción de la exportación JSON
+
+IVT escribe y sincroniza un temporal en el directorio solicitado. Cuando termina, publica el archivo completo mediante un enlace físico en POSIX o un cambio de nombre en Windows. Si el destino ya existe, lo conserva. En POSIX, un sistema de archivos sin soporte para enlaces físicos puede impedir la publicación.
+
+Una terminación abrupta antes de la publicación puede dejar un temporal huérfano y la ruta final libre. Si el proceso termina después de publicar, el informe puede existir aunque falte la confirmación en pantalla. Comprueba el destino antes de reintentar. La persistencia de la entrada del directorio ante un corte de energía depende del sistema de archivos. [Exportación JSON](../core/reporter.py)
+
+### Codificación de la terminal
+
+Si la terminal no puede representar un carácter, IVT lo muestra mediante una secuencia de escape. El identificador original se conserva al leer el JSON. [Resultados](output.md)
+
+## Compatibilidad comprobada
+
+| Sistema | Python | Evidencia |
+|---|---|---|
+| Linux | 3.12.16 y 3.13.5 | 80 pruebas aprobadas en cada entorno con las versiones directas fijadas. |
+| Windows 11 | 3.13.7 | 80 pruebas aprobadas en PowerShell y ocho checks en PASS en la versión `a5d9942`, previa a los ajustes de la fase 5. |
+
+Queda pendiente repetir la verificación de la fase 5 en Windows y comprobar la ejecución en macOS. Python 3.11 carece del parámetro `delete_on_close` que utiliza la exportación JSON. La versión mínima admitida es Python 3.12.
