@@ -12,6 +12,7 @@ from core import models
 
 @pytest.fixture
 def check(monkeypatch):
+    """Prepare an HTTP check isolated from proxy settings."""
     # requests consults these variables even when its transport is mocked.
     for name in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
         monkeypatch.delenv(name, raising=False)
@@ -25,16 +26,20 @@ def check(monkeypatch):
     (50, 503, "FAIL"), (50, 302, "FAIL"),
 ])
 def test_complete_response(monkeypatch, check, body_ms, code, expected):
+    """Include the time taken to consume the response body."""
     now = 0
     sent_urls = []
 
     class Body(BytesIO):
+        """Simulate time spent reading the response."""
         def read(self, *args):
+            """Advance the simulated clock while reading."""
             nonlocal now
             now = body_ms * 1_000_000
             return super().read(*args)
 
     def send(adapter, request, **options):
+        """Return a controlled HTTP response without network access."""
         nonlocal now
         sent_urls.append(request.url)
         assert options["timeout"] == 5
@@ -69,6 +74,7 @@ def test_complete_response(monkeypatch, check, body_ms, code, expected):
     (PermissionError, "ERROR"),
 ])
 def test_request_errors(monkeypatch, check, error, status):
+    """Classify HTTP exceptions without exposing the target."""
     get = Mock(side_effect=error(check["url"]))
     monkeypatch.setattr(requests, "get", get)
     record = http_check.check_http({**check, "timeout": 1.5})
@@ -79,6 +85,7 @@ def test_request_errors(monkeypatch, check, error, status):
 
 
 def test_configured_non_200_status(monkeypatch, check):
+    """Accept a configured success code other than 200."""
     from contextlib import closing
 
     monkeypatch.setattr(http_check, "monotonic_ns", lambda: 0)

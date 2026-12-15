@@ -2,6 +2,10 @@
 
 from collections import Counter
 import json
+import os
+from pathlib import Path
+import sys
+from tempfile import NamedTemporaryFile
 
 from rich.console import Console
 from rich.table import Table
@@ -42,7 +46,27 @@ def print_results(results):
 
 
 def export_results(path, results):
-    """Write results to a new UTF-8 JSON file with exclusive creation."""
+    """Publish a complete report without replacing an existing destination."""
     payload = json.dumps({"results": results}, indent=2, allow_nan=False)
-    with path.open("x", encoding="utf-8") as output:
+    with NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, delete_on_close=False
+    ) as output:
         output.write(payload + "\n")
+        output.flush()
+        os.fsync(output.fileno())
+        output.close()
+        temporary = Path(output.name)
+        # Both operations fail if another writer has claimed the destination.
+        if os.name == "nt":
+            temporary.rename(path)
+        else:
+            path.hardlink_to(temporary)
+
+
+def print_saved_path(path):
+    """Escape characters that the output stream cannot represent."""
+    message = f"JSON report saved to {path.absolute()}"
+    encoding = getattr(sys.stdout, "encoding", None)
+    if encoding:
+        message = message.encode(encoding, "backslashreplace").decode(encoding)
+    print(message, flush=True)

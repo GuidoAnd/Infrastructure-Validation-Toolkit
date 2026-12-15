@@ -4,9 +4,9 @@ import logging
 from time import monotonic_ns
 from traceback import extract_tb
 
-from checks.filesystem_check import check_filesystem
+from checks.filesystem_check import check_filesystem, check_read, check_write
 from checks.http_check import check_http
-from checks.system_check import check_disk, check_memory
+from checks.system_check import check_cpu, check_disk, check_memory
 from checks.tcp_check import check_tcp
 from core.models import result
 
@@ -15,6 +15,9 @@ _HANDLERS = {
     "http": check_http,
     "tcp": check_tcp,
     "memory": check_memory,
+    "cpu": check_cpu,
+    "read": check_read,
+    "write": check_write,
     "disk": check_disk,
     "filesystem": check_filesystem,
 }
@@ -34,8 +37,10 @@ def run_checks(checks):
                 "Check %s raised %s in %s at line %d",
                 check["id"], type(exc).__name__, frame.name, frame.lineno,
             )
-            record = result(check, start, "ERROR",
-                            f"Unexpected validator error: {type(exc).__name__}.")
+            record = result(
+                check, start, "ERROR",
+                f"Unexpected validator error: {type(exc).__name__}.",
+            )
         results.append(record)
     return results
 

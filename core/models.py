@@ -11,7 +11,7 @@ def elapsed_ms(start_ns):
 
 
 def result(check, start_ns, status, message, **details):
-    """Build a JSON-compatible result while preserving the configured identity."""
+    """Build a JSON result with the configured identity."""
     record = {
         "id": check["id"],
         "type": check["type"],

@@ -15,8 +15,10 @@ from checks.filesystem_check import check_filesystem
     ("sample/child", None, "FAIL"),
 ])
 def test_path(tmp_path, path, kind, status):
+    """Check existence and optional path type against real entries."""
     (tmp_path / "sample").touch()
-    check = {"id": "path-a", "type": "filesystem", "path": str(tmp_path / path)}
+    target = str(tmp_path / path)
+    check = {"id": "path-a", "type": "filesystem", "path": target}
     if kind is not None:
         check["kind"] = kind
     record = check_filesystem(check)
@@ -26,8 +28,10 @@ def test_path(tmp_path, path, kind, status):
 
 
 def test_access_denied(monkeypatch):
+    """Report a failed stat separately from a missing path."""
     with monkeypatch.context() as patch:
         patch.setattr(Path, "stat", Mock(side_effect=PermissionError()))
-        record = check_filesystem({"id": "private", "type": "filesystem", "path": "."})
+        check = {"id": "private", "type": "filesystem", "path": "."}
+        record = check_filesystem(check)
     assert record["id"] == "private"
     assert record["status"] == "ERROR"
