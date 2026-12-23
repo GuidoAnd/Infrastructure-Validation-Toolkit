@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "id": "config_exists",
+      "type": "filesystem",
+      "status": "PASS",
+      "message": "Local path matches requested kind: file.",
+      "duration_ms": 0.049893
+    },
+    {
+      "id": "config_readable",
+      "type": "read",
+      "status": "PASS",
+      "message": "Local file read succeeded.",
+      "duration_ms": 0.071368,
+      "details": {
+        "path": "config.json",
+        "bytes_read": 235,
+        "read_ms": 0.006604
+      }
+    }
+  ]
+}

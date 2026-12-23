@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "id": "config_exists",
+      "type": "filesystem",
+      "path": "config.json",
+      "kind": "file"
+    },
+    {
+      "id": "config_readable",
+      "type": "read",
+      "path": "config.json"
+    }
+  ]
+}

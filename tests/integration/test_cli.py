@@ -111,10 +111,13 @@ def test_mixed_results_continue(tmp_path, with_error, code):
     assert "JSON report saved" not in proc.stdout
 
 
-def test_invalid_config_prevents_first_request(tmp_path, endpoint):
+@pytest.mark.parametrize(
+    "options", [("--output", "out.json"), ("--validate-only",)]
+)
+def test_invalid_config_prevents_first_request(tmp_path, endpoint, options):
     """Reject the entire configuration before connecting."""
     port, requests_seen = endpoint
-    proc = invoke(tmp_path, [http_check(port), {}], "--output", "out.json")
+    proc = invoke(tmp_path, [http_check(port), {}], *options)
     assert proc.returncode == 2
     assert "checks[1]" in proc.stderr
     assert requests_seen == [] and proc.stdout == ""
@@ -171,3 +174,27 @@ def test_independent_io_status(tmp_path, failed):
     assert proc.returncode == 1
     assert f"[FAIL] {failed} " in proc.stdout
     assert "Summary: PASS=1 FAIL=1 ERROR=0" in proc.stdout
+
+
+def test_validate_only(tmp_path, endpoint):
+    """Validate without contacting the server or accessing missing targets."""
+    port, requests_seen = endpoint
+    checks = [
+        http_check(port),
+        filesystem("missing", "absent"),
+        {"type": "write", "id": "write", "path": "absent"},
+    ]
+    proc = invoke(tmp_path, checks, "--validate-only")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "Configuration valid.\n" and proc.stderr == ""
+    assert requests_seen == []
+    assert list(tmp_path.iterdir()) == [tmp_path / "config.json"]
+
+
+def test_validate_only_rejects_output(tmp_path):
+    """Reject conflicting flags before creating a report."""
+    proc = invoke(tmp_path, [filesystem("local", ".")],
+                  "--validate-only", "--output", "report.json")
+    assert proc.returncode == 2 and proc.stdout == ""
+    assert "--validate-only" in proc.stderr and "--output" in proc.stderr
+    assert not (tmp_path / "report.json").exists()

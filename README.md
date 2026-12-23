@@ -31,6 +31,16 @@ Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `re
 
 ## Ejecución
 
+Para validar la configuración completa antes de ejecutar las comprobaciones, usa el siguiente comando.
+
+```sh
+python main.py --config config.example.json --validate-only
+```
+
+Si la configuración es válida, la CLI imprime `Configuration valid.` y devuelve 0. Si hay errores, los comunica por stderr y devuelve 2. Este modo admite destinos inaccesibles porque solo revisa la configuración. No abre conexiones, mide recursos, inspecciona rutas de destino ni genera informes. Combinarlo con `--output` devuelve 2.
+
+Para ejecutar las comprobaciones y guardar el informe, usa una ruta de salida nueva.
+
 ```sh
 python main.py --config config.example.json --output results.json
 ```
@@ -67,3 +77,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 | Versión | Estado | Descripción |
 | --- | --- | --- |
 | v0.1 | Publicada | CLI con comprobaciones configurables, tabla de resultados, resumen por estado y exportación JSON. |
+| v0.1.1 | Verificada | Validación de la configuración con `--validate-only`. |

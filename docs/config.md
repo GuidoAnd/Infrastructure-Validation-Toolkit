@@ -99,6 +99,6 @@ Las mediciones corresponden al entorno visible para el proceso, incluido su cont
 | `read` | `path` | Archivo regular existente. IVT intenta leer hasta 4096 bytes desde el inicio. Un archivo vacío y legible devuelve `PASS`. |
 | `write` | `path` | Directorio existente. IVT crea un archivo temporal, escribe tres bytes, sincroniza y elimina el temporal al cerrarlo. |
 
-Puedes configurar cada check por separado. Si usabas `read_write`, sustituye esa entrada por `write` con la ruta del directorio y agrega `read` con otro `id` y la ruta del archivo que quieras leer. Cada check produce su propio estado.
+Configura `read` y `write` por separado, cada uno con su propio `id`. Cada comprobación devuelve un estado independiente.
 
 Para limitar la ejecución a consultas de solo lectura, omite `write` y la opción `--output`. Las métricas calculadas se describen en [Resultados](output.md).
