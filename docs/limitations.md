@@ -51,6 +51,6 @@ Si la terminal no puede representar un carácter, IVT lo muestra mediante una se
 | Sistema | Python | Evidencia |
 |---|---|---|
 | Linux | 3.12.16 y 3.13.5 | 80 pruebas aprobadas en cada entorno con las versiones directas fijadas. |
-| Windows 11 | 3.13.7 | 80 pruebas aprobadas en PowerShell y ocho checks en PASS en la versión `a5d9942`, previa a los ajustes de la fase 5. |
+| Windows 11 | 3.13.7 | 80 pruebas aprobadas en PowerShell y ocho checks en PASS en una revisión anterior a la publicación de v0.1. |
 
-Queda pendiente repetir la verificación de la fase 5 en Windows y comprobar la ejecución en macOS. Python 3.11 carece del parámetro `delete_on_close` que utiliza la exportación JSON. La versión mínima admitida es Python 3.12.
+Queda pendiente verificar la versión publicada de v0.1 en Windows y macOS. Python 3.11 carece del parámetro `delete_on_close` que utiliza la exportación JSON. La versión mínima admitida es Python 3.12.

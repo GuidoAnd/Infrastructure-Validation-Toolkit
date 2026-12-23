@@ -5,16 +5,17 @@ import logging
 from pathlib import Path
 
 from core.config_loader import ConfigError, load_checks
-from core.reporter import export_results, print_results, print_saved_path
-from core.runner import exit_code, run_checks
 
 
 def main(argv=None):
-    """Validate input, run checks and return the exit code."""
+    """Validate input, optionally run checks and return the exit code."""
     parser = argparse.ArgumentParser(description="Run infrastructure checks.")
     parser.add_argument("--config", required=True, type=Path,
                         help="JSON file containing the checks to execute")
-    parser.add_argument("--output", type=Path, help="create a new JSON report")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, help="create a new JSON report")
+    mode.add_argument("--validate-only", action="store_true",
+                      help="validate the configuration without running checks")
     args = parser.parse_args(argv)
     logging.basicConfig(format="%(levelname)s: %(message)s")
     logger = logging.getLogger(__name__)
@@ -23,6 +24,14 @@ def main(argv=None):
     except ConfigError as exc:
         logger.error("%s", exc)
         return 2
+
+    if args.validate_only:
+        print("Configuration valid.")
+        return 0
+
+    # Keep runtime dependencies out of static validation.
+    from core.reporter import export_results, print_results, print_saved_path
+    from core.runner import exit_code, run_checks
 
     results = run_checks(checks)
     try:
