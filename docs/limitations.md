@@ -1,4 +1,4 @@
-# Limitaciones conocidas de IVT v0.1
+# Limitaciones conocidas de IVT
 
 La prioridad indica el impacto potencial de cada limitación al usar los resultados en una automatización.
 
@@ -12,7 +12,7 @@ Los checks se ejecutan en orden. Mientras una petición siga activa, los siguien
 
 ### Memoria necesaria para HTTP
 
-Con `stream=False`, Requests carga el cuerpo completo en memoria. El consumo depende del tamaño de la respuesta, incluso cuando el código HTTP es inesperado. En equipos con poca RAM, elige un endpoint que devuelva una respuesta pequeña y de tamaño previsible. [Implementación HTTP](../checks/http_check.py)
+IVT lee por bloques y conserva el cuerpo para analizarlo solo cuando se solicita `expected_json`. Sin `max_body_bytes`, el tamaño admitido es ilimitado. Para respuestas de salud pequeñas se recomienda comenzar con 65 536 bytes. El límite se aplica al cuerpo descomprimido. El consumo total de memoria también incluye los búferes de lectura y los objetos creados al interpretar el JSON. [Implementación HTTP](../checks/http_check.py)
 
 ### Memoria en contenedores
 
@@ -46,7 +46,7 @@ Una terminación abrupta antes de la publicación puede dejar un temporal huérf
 
 Si la terminal no puede representar un carácter, IVT lo muestra mediante una secuencia de escape. El identificador original se conserva al leer el JSON. [Resultados](output.md)
 
-## Compatibilidad comprobada
+## Compatibilidad comprobada para v0.1
 
 | Sistema | Python | Evidencia |
 |---|---|---|

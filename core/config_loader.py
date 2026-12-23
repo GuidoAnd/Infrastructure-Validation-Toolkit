@@ -14,7 +14,8 @@ class ConfigError(ValueError):
 
 
 _FIELDS = {
-    "http": {"url", "expected_status", "max_response_ms", "timeout"},
+    "http": {"url", "expected_status", "max_response_ms", "timeout",
+             "expected_json", "max_body_bytes"},
     "tcp": {"host", "port", "timeout"},
     "memory": {"max_usage_percent"},
     "cpu": {"max_usage_percent", "interval_seconds"},
@@ -53,6 +54,21 @@ def _number(check, key, minimum, maximum=None, *, integer=False):
         raise ConfigError(f"{key} is outside its allowed range.")
 
 
+def _validate_body_options(check):
+    if "max_body_bytes" in check:
+        _number(check, "max_body_bytes", 1, integer=True)
+    if "expected_json" not in check:
+        return
+    expected = check["expected_json"]
+    if not isinstance(expected, dict) or not expected:
+        raise ConfigError("expected_json must be a nonempty object.")
+    for value in expected.values():
+        if isinstance(value, (dict, list)):
+            raise ConfigError("expected_json requires scalar values.")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ConfigError("expected_json numbers must be finite.")
+
+
 def _validate(check):
     if not isinstance(check, dict):
         raise ConfigError("Expected a check object.")
@@ -79,6 +95,7 @@ def _validate(check):
             raise ConfigError("Expected an HTTP(S) URL with a valid host.")
         _number(check, "expected_status", 100, 599, integer=True)
         _number(check, "max_response_ms", 0)
+        _validate_body_options(check)
     elif kind == "tcp":
         host = _text(check, "host")
         if any(c.isspace() or c in "/?#@" for c in host):

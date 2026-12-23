@@ -50,10 +50,12 @@ Las capacidades usan GB decimales (1 GB = 1.000.000.000 bytes). Los porcentajes 
 
 | Tipo | Campo | Significado |
 |---|---|---|
-| `http` | `status_code` | Código HTTP recibido. |
+| `http` | `status_code` | Código HTTP recibido, incluso si se corta la lectura. Se omite si no se recibieron las cabeceras. |
 | `http` | `expected_status` | Código configurado como condición de éxito. |
-| `http` | `response_ms` | Milisegundos hasta recibir la respuesta completa, incluido el cuerpo. |
+| `http` | `response_ms` | Milisegundos hasta recibir la respuesta completa, incluido el cuerpo. Se omite si se interrumpe la descarga. |
 | `http` | `max_response_ms` | Límite de respuesta usado para la comparación. |
+| `http` | `reason` | Motivo de un fallo o error HTTP. Se omite en `PASS`. |
+| `http` | `max_body_bytes` | Límite configurado cuando se interrumpe una descarga por exceso de tamaño. |
 | `cpu`, `memory` | `usage_percent` | Uso agregado de CPU durante la muestra o uso actual de RAM. |
 | `cpu`, `memory` | `max_usage_percent` | Porcentaje máximo aceptado. |
 | `cpu` | `interval_seconds` | Intervalo de muestreo solicitado en segundos. |
@@ -76,3 +78,20 @@ Las capacidades usan GB decimales (1 GB = 1.000.000.000 bytes). Los porcentajes 
 Los metadatos de montaje pueden valer `null` si el sistema no permite obtenerlos. Los tiempos de lectura o escritura quedan en `null` si la operación correspondiente no terminó.
 
 Los checks `tcp` y `filesystem` comunican su resultado mediante los campos comunes y omiten `details`.
+
+## Interpretar un fallo HTTP
+
+El código HTTP pertenece a la respuesta del servicio. El estado de IVT indica si se cumplieron todas las condiciones. Por ejemplo, una respuesta HTTP 200 puede producir `FAIL` si el JSON indica que el servicio está degradado.
+
+| `details.reason` | Interpretación |
+| --- | --- |
+| `unexpected_status` | El código recibido difiere de `expected_status`. |
+| `response_too_slow` | La respuesta completa superó `max_response_ms`. |
+| `invalid_json` | El cuerpo no se pudo interpretar como JSON. |
+| `missing_json_key` | Falta una clave requerida. |
+| `json_mismatch` | El cuerpo no es un objeto o un valor difiere en tipo o contenido. |
+| `body_too_large` | El cuerpo descomprimido superó `max_body_bytes`. |
+| `request_failed` | Falló la conexión, se agotó una espera o falló la lectura de la respuesta. |
+| `request_error` | Un error operativo impidió evaluar la petición. |
+
+Una lectura interrumpida conserva su motivo. En respuestas completas, IVT evalúa primero el código HTTP, luego la latencia y finalmente el contenido. Informa la primera condición incumplida. La terminal usa el nombre estándar del código si está disponible. El informe omite el cuerpo, la URL y los valores de `expected_json`.

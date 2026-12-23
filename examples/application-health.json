@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "application_health",
+      "type": "http",
+      "url": "http://127.0.0.1:8000/api/health",
+      "expected_status": 200,
+      "expected_json": {"status": "healthy"},
+      "max_response_ms": 2000,
+      "timeout": 3,
+      "max_body_bytes": 65536
+    }
+  ]
+}
