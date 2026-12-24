@@ -78,11 +78,17 @@ Todos los campos son obligatorios salvo los indicados como opcionales. Usa caden
 | `http` | `url` | URL HTTP o HTTPS del destino de la petición GET. IVT verifica TLS en HTTPS y evalúa la respuesta inicial sin seguir redirecciones. |
 | `http` | `expected_status` | Entero entre 100 y 599. Debe coincidir con el código recibido. |
 | `http` | `max_response_ms` | Máximo de milisegundos hasta completar la lectura de la respuesta. Admite cero. |
+| `http` | `expected_json` | Opcional. Objeto no vacío con claves de primer nivel y valores de tipo cadena, número finito, booleano o `null`. |
+| `http` | `max_body_bytes` | Opcional. Entero positivo que limita el cuerpo descomprimido en bytes. Sin este campo IVT no impone un límite de tamaño. |
 | `tcp` | `host` | Nombre de host o dirección IP. Especifica el puerto por separado. |
 | `tcp` | `port` | Entero entre 1 y 65535. IVT intenta establecer la conexión y después cierra el socket. |
 | Ambos | `timeout` | Opcional. Segundos de espera, mayores que cero. Predeterminado de 5 segundos. |
 
-HTTP necesita cumplir ambas condiciones. El tiempo se mide con un reloj monotónico. El timeout de Requests limita las esperas individuales de red y la operación completa puede durar más. Tanto HTTP como TCP admiten destinos remotos. Cada resultado acredita únicamente la condición comprobada.
+HTTP exige el estado y el tiempo configurados, además de las condiciones opcionales que indiques. El [ejemplo de salud](../examples/application-health.json) acepta hasta 65 536 bytes, inclusive. Si el cuerpo supera el límite, IVT interrumpe la lectura incluso si falta `Content-Length`.
+
+Con `expected_json`, cada clave solicitada debe existir y coincidir en tipo JSON y valor. Se permiten claves adicionales. Una clave ausente difiere de una clave con valor `null`. Los números `1` y `1.0` coinciden entre sí y difieren de `true` y de `"1"`. El JSON inválido produce `FAIL`. Si omites `expected_json`, se admiten también respuestas HTML o vacías.
+
+El tiempo se mide con un reloj monotónico. El timeout de Requests limita las esperas individuales de red y la operación completa puede durar más. Tanto HTTP como TCP admiten destinos remotos. Cada resultado acredita únicamente la condición comprobada.
 
 ## Recursos y rutas locales
 

@@ -1,6 +1,6 @@
 # Infrastructure Validation Toolkit
 
-IVT es una herramienta de línea de comandos en Python para comprobar servicios e infraestructura según criterios definidos en un archivo JSON. Para un servicio HTTP, comprueba si la respuesta tiene el código de estado esperado y llega completa dentro del tiempo indicado. Para TCP, verifica si se puede establecer una conexión con el host y el puerto configurados. En el entorno donde se ejecuta, evalúa el uso de CPU y memoria, el espacio libre en disco y la existencia de archivos o directorios. También puede verificar la lectura de un archivo existente y la escritura de un archivo temporal por separado.
+IVT es una herramienta de línea de comandos en Python para comprobar servicios e infraestructura según criterios definidos en un archivo JSON. Para un servicio HTTP, comprueba si la respuesta tiene el código de estado esperado y llega completa dentro del tiempo indicado. Opcionalmente, verifica campos JSON y limita el tamaño de la respuesta. Para TCP, verifica si se puede establecer una conexión con el host y el puerto configurados. En el entorno donde se ejecuta, evalúa el uso de CPU y memoria, el espacio libre en disco y la existencia de archivos o directorios. También puede verificar la lectura de un archivo existente y la escritura de un archivo temporal por separado.
 
 ## Preparar el entorno
 
@@ -48,9 +48,19 @@ python main.py --config config.example.json --output results.json
 La opción `--config` indica la ruta del JSON. El [ejemplo completo](config.example.json) incluye ocho checks. Adapta los objetivos y umbrales a tu entorno. HTTP y TCP apuntan a un servicio local en el puerto 8000. El check `read` lee una muestra de `README.md` y `write` crea y elimina un archivo temporal en el directorio actual. Para exportar el informe, elige un nombre de archivo nuevo.
 La opción `--output` crea un archivo JSON con la lista `results`.
 
+### Comprobar la salud de una aplicación
+
+El [ejemplo de salud](examples/application-health.json) exige HTTP 200, el campo `"status": "healthy"` y un máximo de 65 536 bytes descomprimidos. Adapta la URL y los umbrales antes de ejecutarlo contra un servicio autorizado.
+
+```sh
+python main.py --config examples/application-health.json
+```
+
+La terminal muestra el código recibido y el esperado. Un `HTTP 503 Service Unavailable (expected 200)` indica que falló el estado HTTP. Un `HTTP 200 OK (expected 200)` con `"status": "degraded"` falla por contenido. En ambos casos IVT devuelve 1 si es la única comprobación. El [informe JSON](docs/output.md) distingue los motivos.
+
 ## Limitaciones de uso
 
-El `timeout` HTTP limita las esperas de conexión y lectura. Un servidor que entrega datos lentamente puede mantener ocupado al proceso durante más tiempo. Si usas IVT en un pipeline, establece también un límite de duración para la tarea. El check HTTP carga la respuesta completa en memoria.
+El `timeout` HTTP limita las esperas de conexión y lectura. Un servidor que entrega datos lentamente puede mantener ocupado al proceso durante más tiempo. Si usas IVT en un pipeline, establece también un límite de duración para la tarea. Con `expected_json`, IVT almacena la respuesta para analizarla. Configura `max_body_bytes` para acotar su tamaño.
 
 En Docker o Podman, el uso y la disponibilidad de RAM pueden reflejar la memoria del host. Antes de elegir un umbral, comprueba si las cifras corresponden al límite de memoria del contenedor.
 
@@ -78,3 +88,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 | --- | --- | --- |
 | v0.1 | Publicada | CLI con comprobaciones configurables, tabla de resultados, resumen por estado y exportación JSON. |
 | v0.1.1 | Verificada | Validación de la configuración con `--validate-only`. |
+| v0.1.2 | Verificada | Código HTTP recibido y esperado, comparación de campos JSON y límite de tamaño de respuesta. |
