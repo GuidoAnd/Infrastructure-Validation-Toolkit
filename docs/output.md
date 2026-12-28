@@ -50,6 +50,7 @@ Las capacidades usan GB decimales (1 GB = 1.000.000.000 bytes). Los porcentajes 
 
 | Tipo | Campo | Significado |
 |---|---|---|
+| `http`, `tcp` | `attempts_used` | Número de intentos realizados, incluido el primero. |
 | `http` | `status_code` | Código HTTP recibido, incluso si se corta la lectura. Se omite si no se recibieron las cabeceras. |
 | `http` | `expected_status` | Código configurado como condición de éxito. |
 | `http` | `response_ms` | Milisegundos hasta recibir la respuesta completa, incluido el cuerpo. Se omite si se interrumpe la descarga. |
@@ -77,7 +78,9 @@ Las capacidades usan GB decimales (1 GB = 1.000.000.000 bytes). Los porcentajes 
 
 Los metadatos de montaje pueden valer `null` si el sistema no permite obtenerlos. Los tiempos de lectura o escritura quedan en `null` si la operación correspondiente no terminó.
 
-Los checks `tcp` y `filesystem` comunican su resultado mediante los campos comunes y omiten `details`.
+Cada comprobación HTTP o TCP produce un único resultado. `duration_ms` incluye todos los intentos y las esperas intermedias. El estado y los datos HTTP corresponden al último intento. Por ejemplo, si un 503 va seguido de un 200 válido, se informa `PASS`, `attempts_used` vale 2 y `response_ms` mide la respuesta 200. El check `filesystem` omite `details`.
+
+Si se agota el plazo global, puede faltar el archivo. IVT publica únicamente informes completos. Comprueba el [código de salida](exit_codes.md) antes de utilizar el resultado.
 
 ## Interpretar un fallo HTTP
 

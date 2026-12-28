@@ -2,6 +2,7 @@
 
 from http import HTTPStatus
 import json
+import socket
 from time import monotonic_ns
 
 import requests
@@ -51,6 +52,22 @@ def _json_failure(body, expected):
     return None
 
 
+def _transient_error(exc):
+    if isinstance(exc, requests.exceptions.SSLError):
+        return False
+    if not isinstance(exc, (requests.Timeout, requests.ConnectionError)):
+        return False
+    # Requests wraps DNS errors in transport and connection exceptions.
+    cause = exc
+    seen = set()
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        if isinstance(cause, socket.gaierror):
+            return cause.errno == socket.EAI_AGAIN
+        cause = cause.__cause__ or cause.__context__
+    return True
+
+
 def check_http(check):
     """Evaluate a streamed response without exposing the URL or body."""
     start = monotonic_ns()
@@ -89,7 +106,8 @@ def check_http(check):
         return result(
             check, start, "FAIL",
             f"{summary} Request failed: {type(exc).__name__}.",
-            reason="request_failed", **details,
+            reason="request_failed", retryable=_transient_error(exc),
+            **details,
         )
     except (requests.RequestException, OSError) as exc:
         return result(
@@ -103,6 +121,7 @@ def check_http(check):
     message = f"{summary} Full response took {response_ms:.3f} ms."
     if code != target:
         details["reason"] = "unexpected_status"
+        details["retryable"] = code in (502, 503, 504)
     elif response_ms > maximum:
         details["reason"] = "response_too_slow"
         message += f" Exceeded {maximum} ms."

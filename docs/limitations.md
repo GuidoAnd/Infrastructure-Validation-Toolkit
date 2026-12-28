@@ -10,6 +10,14 @@ El parámetro `timeout` de Requests se aplica a la conexión y a las esperas ent
 
 Los checks se ejecutan en orden. Mientras una petición siga activa, los siguientes esperan. Antes de usar IVT como condición de despliegue, define una duración máxima para el paso del pipeline y cómo tratar su cancelación. [Implementación HTTP](../checks/http_check.py)
 
+### Plazo global y cierre
+
+Con `--timeout-total`, un supervisor usa un reloj monotónico y detiene al ejecutor incluso si recibe datos lentamente. Si vence el plazo durante las comprobaciones, el informe solicitado puede faltar. Si vence después de publicar el archivo, el informe completo puede existir aunque la ejecución devuelva 2. Un cierre forzado puede dejar un archivo temporal.
+
+Como punto de partida para el ejemplo local de ocho checks, prueba con 5 segundos. En Linux con Python 3.13.5, cinco ejecuciones por escenario promediaron 1,35 s sin incidencias, 1,75 s con 400 ms de demora HTTP y 2,39 s con un 503, un segundo de espera y un 200. Se incluyeron una muestra de CPU de un segundo y la exportación JSON. Ajusta el plazo con mediciones de tu entorno y considera cuántos intentos quieres permitir.
+
+El tiempo observado desde fuera incluye el arranque del intérprete y la recogida del ejecutor. La prueba de descarga continua admite hasta 2 segundos adicionales sobre un plazo de 2 segundos. Esta tolerancia de prueba no garantiza un máximo de cierre en cualquier plataforma. En CI, configura un límite externo mayor y deja margen para recoger los registros.
+
 ### Memoria necesaria para HTTP
 
 IVT lee por bloques y conserva el cuerpo para analizarlo solo cuando se solicita `expected_json`. Sin `max_body_bytes`, el tamaño admitido es ilimitado. Para respuestas de salud pequeñas se recomienda comenzar con 65 536 bytes. El límite se aplica al cuerpo descomprimido. El consumo total de memoria también incluye los búferes de lectura y los objetos creados al interpretar el JSON. [Implementación HTTP](../checks/http_check.py)
