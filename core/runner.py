@@ -1,14 +1,15 @@
 """Dispatch validated checks in order and aggregate their outcomes."""
 
 import logging
-from time import monotonic_ns
+from time import monotonic_ns, sleep
 from traceback import extract_tb
 
 from checks.filesystem_check import check_filesystem, check_read, check_write
 from checks.http_check import check_http
 from checks.system_check import check_cpu, check_disk, check_memory
 from checks.tcp_check import check_tcp
-from core.models import result
+from core.deadline import DeadlineExceeded, remaining
+from core.models import elapsed_ms, result
 
 
 _HANDLERS = {
@@ -23,13 +24,27 @@ _HANDLERS = {
 }
 
 
-def run_checks(checks):
+def run_checks(checks, deadline=None):
     """Produce one result per check, including unexpected validator errors."""
     results = []
     for check in checks:
         start = monotonic_ns()
+        network = check["type"] in ("http", "tcp")
+        attempts = check.get("attempts", 1)
         try:
-            record = _HANDLERS[check["type"]](check)
+            for attempt in range(1, attempts + 1):
+                remaining(deadline)
+                record = _HANDLERS[check["type"]](check)
+                remaining(deadline)
+                retryable = record.get("details", {}).pop("retryable", False)
+                if not retryable or attempt == attempts:
+                    break
+                delay = check.get("retry_delay_seconds", 1)
+                if delay:
+                    budget = remaining(deadline)
+                    sleep(delay if budget is None else min(delay, budget))
+        except DeadlineExceeded:
+            raise
         except Exception as exc:
             # Report the failing code location without logging target data.
             frame = extract_tb(exc.__traceback__)[-1]
@@ -41,6 +56,11 @@ def run_checks(checks):
                 check, start, "ERROR",
                 f"Unexpected validator error: {type(exc).__name__}.",
             )
+        if network:
+            record.setdefault("details", {})["attempts_used"] = attempt
+            record["duration_ms"] = elapsed_ms(start)
+            if attempts > 1:
+                record["message"] += f" Attempts: {attempt}/{attempts}."
         results.append(record)
     return results
 

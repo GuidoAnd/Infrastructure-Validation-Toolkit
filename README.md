@@ -31,46 +31,23 @@ Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `re
 
 ## Ejecución
 
-Para validar la configuración completa antes de ejecutar las comprobaciones, usa el siguiente comando.
+Adapta los destinos y umbrales de [config.example.json](config.example.json) a tu entorno. El ejemplo incluye ocho comprobaciones. HTTP y TCP apuntan al puerto local 8000, `read` lee una muestra de `README.md` y `write` crea y elimina un archivo temporal en el directorio actual.
 
-```sh
-python main.py --config config.example.json --validate-only
-```
-
-Si la configuración es válida, la CLI imprime `Configuration valid.` y devuelve 0. Si hay errores, los comunica por stderr y devuelve 2. Este modo admite destinos inaccesibles porque solo revisa la configuración. No abre conexiones, mide recursos, inspecciona rutas de destino ni genera informes. Combinarlo con `--output` devuelve 2.
-
-Para ejecutar las comprobaciones y guardar el informe, usa una ruta de salida nueva.
+Desde la raíz del repositorio, ejecuta las comprobaciones y guarda el informe con un nombre de archivo nuevo.
 
 ```sh
 python main.py --config config.example.json --output results.json
 ```
 
-La opción `--config` indica la ruta del JSON. El [ejemplo completo](config.example.json) incluye ocho checks. Adapta los objetivos y umbrales a tu entorno. HTTP y TCP apuntan a un servicio local en el puerto 8000. El check `read` lee una muestra de `README.md` y `write` crea y elimina un archivo temporal en el directorio actual. Para exportar el informe, elige un nombre de archivo nuevo.
-La opción `--output` crea un archivo JSON con la lista `results`.
-
-### Comprobar la salud de una aplicación
-
-El [ejemplo de salud](examples/application-health.json) exige HTTP 200, el campo `"status": "healthy"` y un máximo de 65 536 bytes descomprimidos. Adapta la URL y los umbrales antes de ejecutarlo contra un servicio autorizado.
-
-```sh
-python main.py --config examples/application-health.json
-```
-
-La terminal muestra el código recibido y el esperado. Un `HTTP 503 Service Unavailable (expected 200)` indica que falló el estado HTTP. Un `HTTP 200 OK (expected 200)` con `"status": "degraded"` falla por contenido. En ambos casos IVT devuelve 1 si es la única comprobación. El [informe JSON](docs/output.md) distingue los motivos.
-
-## Limitaciones de uso
-
-El `timeout` HTTP limita las esperas de conexión y lectura. Un servidor que entrega datos lentamente puede mantener ocupado al proceso durante más tiempo. Si usas IVT en un pipeline, establece también un límite de duración para la tarea. Con `expected_json`, IVT almacena la respuesta para analizarla. Configura `max_body_bytes` para acotar su tamaño.
-
-En Docker o Podman, el uso y la disponibilidad de RAM pueden reflejar la memoria del host. Antes de elegir un umbral, comprueba si las cifras corresponden al límite de memoria del contenedor.
-
-Consulta las [limitaciones conocidas](docs/limitations.md) para interpretar las métricas, la compatibilidad y los errores de exportación.
+La opción `--config` indica qué configuración usar. Con `--output`, IVT guarda la lista `results` en un archivo JSON sin sobrescribir informes existentes. Omite esta opción para ver los resultados solo en la terminal.
 
 ## Documentación
 
-- [Configuración](docs/config.md) explica los campos obligatorios, los límites y los valores predeterminados.
-- [Resultados](docs/output.md) describe la terminal y los campos del informe JSON.
+- La guía de [utilidades](docs/utilidades.md) explica cómo validar la configuración, comprobar la salud de una aplicación y ajustar los plazos, límites y reintentos.
+- [Configuración](docs/config.md) detalla los campos obligatorios y los valores predeterminados.
+- [Resultados](docs/output.md) describe la salida en terminal y el informe JSON.
 - [Códigos de salida](docs/exit_codes.md) explica cómo interpretar una ejecución desde un script.
+- [Limitaciones de uso](docs/limitations.md) cubre los tiempos de espera HTTP, el consumo de memoria, las métricas en contenedores y la exportación.
 
 ## Pruebas
 
@@ -89,3 +66,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 | v0.1 | Publicada | CLI con comprobaciones configurables, tabla de resultados, resumen por estado y exportación JSON. |
 | v0.1.1 | Verificada | Validación de la configuración con `--validate-only`. |
 | v0.1.2 | Verificada | Código HTTP recibido y esperado, comparación de campos JSON y límite de tamaño de respuesta. |
+| v0.1.3 | Verificada | Plazo global y reintentos configurables para HTTP y TCP. |

@@ -12,6 +12,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from core.deadline import remaining
+
 
 def _display(text):
     """Escape unsupported characters only in the terminal representation."""
@@ -57,7 +59,7 @@ def print_results(results):
         print(summary.plain, flush=True)
 
 
-def export_results(path, results):
+def export_results(path, results, deadline=None):
     """Publish a complete report without replacing an existing destination."""
     payload = json.dumps({"results": results}, indent=2, allow_nan=False)
     with NamedTemporaryFile(
@@ -67,6 +69,7 @@ def export_results(path, results):
         output.flush()
         os.fsync(output.fileno())
         output.close()
+        remaining(deadline)
         temporary = Path(output.name)
         # Both operations fail if another writer has claimed the destination.
         if os.name == "nt":

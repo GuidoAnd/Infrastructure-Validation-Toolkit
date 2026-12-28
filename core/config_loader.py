@@ -13,10 +13,11 @@ class ConfigError(ValueError):
     """Describe a configuration problem without exposing target values."""
 
 
+_NETWORK = {"timeout", "attempts", "retry_delay_seconds"}
 _FIELDS = {
-    "http": {"url", "expected_status", "max_response_ms", "timeout",
+    "http": {"url", "expected_status", "max_response_ms", *_NETWORK,
              "expected_json", "max_body_bytes"},
-    "tcp": {"host", "port", "timeout"},
+    "tcp": {"host", "port", *_NETWORK},
     "memory": {"max_usage_percent"},
     "cpu": {"max_usage_percent", "interval_seconds"},
     "read": {"path"},
@@ -80,6 +81,10 @@ def _validate(check):
         raise ConfigError(f"Unexpected field for a {kind} check.")
     if kind in ("http", "tcp"):
         check.setdefault("timeout", DEFAULT_TIMEOUT_SECONDS)
+        check.setdefault("attempts", 1)
+        check.setdefault("retry_delay_seconds", 1)
+        _number(check, "attempts", 1, 5, integer=True)
+        _number(check, "retry_delay_seconds", 0, 10)
         _number(check, "timeout", 0)
         if check["timeout"] == 0:
             raise ConfigError("timeout must be positive.")

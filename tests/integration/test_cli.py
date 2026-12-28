@@ -7,8 +7,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Thread
+from time import monotonic
 
+import psutil
 import pytest
 
 
@@ -26,7 +28,10 @@ def endpoint(request):
         def do_GET(self):
             """Record the path of each GET request."""
             requests_seen.append(self.path)
-            self.send_response(code)
+            if self.path == "/startup":
+                self.send_response(503 if len(requests_seen) == 1 else 200)
+            else:
+                self.send_response(code)
             for key, value in headers.items():
                 self.send_header(key, value)
             self.end_headers()
@@ -47,18 +52,29 @@ def endpoint(request):
             thread.join()
 
 
-def invoke(tmp_path, checks, *options):
-    """Run the CLI in an isolated directory and capture both streams."""
+def start_cli(tmp_path, checks, *options):
+    """Start the CLI in an isolated directory and capture both streams."""
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"checks": checks}), encoding="utf-8")
     env = {k: v for k, v in os.environ.items()
            if not k.lower().endswith("_proxy") and k != "TTY_COMPATIBLE"}
     env.update(NO_PROXY="*", TTY_COMPATIBLE="0", PYTHONIOENCODING="utf-8")
-    return subprocess.run(
+    return subprocess.Popen(
         [sys.executable, str(MAIN), "--config", str(config), *options],
-        cwd=tmp_path, env=env, capture_output=True,
-        encoding="utf-8", timeout=15,
+        cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        encoding="utf-8",
     )
+
+
+def invoke(tmp_path, checks, *options):
+    """Collect a real CLI run with a separate test timeout."""
+    with start_cli(tmp_path, checks, *options) as proc:
+        try:
+            out, err = proc.communicate(timeout=15)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    return subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
 
 
 def http_check(port):
@@ -243,3 +259,85 @@ def test_application_health(tmp_path, endpoint, reason):
     assert ("response_ms" in details) == (reason != "body_too_large")
     for secret in ("healthy", "degraded", "unavailable", "not json"):
         assert secret not in proc.stdout + proc.stderr + report
+
+
+def test_supervised_recovery(tmp_path, endpoint):
+    """Record one result after a real 503 followed by a successful GET."""
+    port, seen, _ = endpoint
+    check = dict(http_check(port), expected_status=200, attempts=2,
+                 retry_delay_seconds=0, url=f"http://127.0.0.1:{port}/startup")
+    proc = invoke(tmp_path, [check], "--timeout-total", "8",
+                  "--output", "report.json")
+    assert proc.returncode == 0, proc.stderr
+    assert seen == ["/startup", "/startup"]
+    report = (tmp_path / "report.json").read_text(encoding="utf-8")
+    record, = json.loads(report)["results"]
+    assert record["details"]["attempts_used"] == 2
+    assert record["details"]["status_code"] == 200
+    assert record["duration_ms"] >= record["details"]["response_ms"]
+
+
+@pytest.mark.parametrize("checks,code", [
+    ([filesystem("missing", "absent")], 1), ([{}], 2),
+])
+def test_supervised_exit_codes(tmp_path, checks, code):
+    """Preserve ordinary failures independently of deadline expiry."""
+    proc = invoke(tmp_path, checks, "--timeout-total", "8")
+    assert proc.returncode == code and "deadline_exceeded" not in proc.stderr
+
+
+def test_drip_deadline(tmp_path):
+    """Interrupt a live response, reap the worker and skip later checks."""
+    started = Event()
+    stop = Event()
+    seen = []
+
+    class Drip(BaseHTTPRequestHandler):
+        """Keep the socket active until the supervisor closes it."""
+        def do_GET(self):
+            """Send one byte every 50 ms without completing the response."""
+            seen.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            try:
+                while not stop.is_set():
+                    self.wfile.write(b"x")
+                    started.set()
+                    stop.wait(0.05)
+            except OSError:
+                pass
+
+        def log_message(self, *args):
+            """Suppress local server logging."""
+
+    with HTTPServer(("127.0.0.1", 0), Drip) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            check = dict(http_check(server.server_port), expected_status=200,
+                         timeout=1)
+            checks = [check, dict(check, id="next")]
+            before = monotonic()
+            with start_cli(tmp_path, checks, "--timeout-total", "2",
+                           "--output", "report.json") as proc:
+                try:
+                    assert started.wait(3)
+                    workers = [
+                        child for child in psutil.Process(proc.pid).children()
+                        if "resource_tracker" not in " ".join(child.cmdline())
+                    ]
+                    assert workers
+                    out, err = proc.communicate(timeout=5)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+            elapsed = monotonic() - before
+            assert proc.returncode == 2 and "deadline_exceeded" in err
+            assert 1.8 <= elapsed <= 4
+            assert not out and seen == ["/"]
+            assert not (tmp_path / "report.json").exists()
+            assert not any(child.is_running() for child in workers)
+        finally:
+            stop.set()
+            server.shutdown()
+            thread.join()

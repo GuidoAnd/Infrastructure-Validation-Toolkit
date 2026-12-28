@@ -83,12 +83,41 @@ Todos los campos son obligatorios salvo los indicados como opcionales. Usa caden
 | `tcp` | `host` | Nombre de host o dirección IP. Especifica el puerto por separado. |
 | `tcp` | `port` | Entero entre 1 y 65535. IVT intenta establecer la conexión y después cierra el socket. |
 | Ambos | `timeout` | Opcional. Segundos de espera, mayores que cero. Predeterminado de 5 segundos. |
+| Ambos | `attempts` | Opcional. Entero de 1 a 5, incluido el intento inicial. Predeterminado de 1. |
+| Ambos | `retry_delay_seconds` | Opcional. Espera de 0 a 10 segundos entre intentos. Admite decimales. Predeterminado de 1 segundo. |
 
 HTTP exige el estado y el tiempo configurados, además de las condiciones opcionales que indiques. El [ejemplo de salud](../examples/application-health.json) acepta hasta 65 536 bytes, inclusive. Si el cuerpo supera el límite, IVT interrumpe la lectura incluso si falta `Content-Length`.
 
 Con `expected_json`, cada clave solicitada debe existir y coincidir en tipo JSON y valor. Se permiten claves adicionales. Una clave ausente difiere de una clave con valor `null`. Los números `1` y `1.0` coinciden entre sí y difieren de `true` y de `"1"`. El JSON inválido produce `FAIL`. Si omites `expected_json`, se admiten también respuestas HTML o vacías.
 
 El tiempo se mide con un reloj monotónico. El timeout de Requests limita las esperas individuales de red y la operación completa puede durar más. Tanto HTTP como TCP admiten destinos remotos. Cada resultado acredita únicamente la condición comprobada.
+
+### Reintentos y límites de tiempo
+
+Este ejemplo permite dos reintentos después de la primera petición. Adapta el destino al servicio local autorizado.
+
+```json
+{
+  "checks": [
+    {
+      "id": "health",
+      "type": "http",
+      "url": "http://127.0.0.1:8000/api/health",
+      "expected_status": 200,
+      "max_response_ms": 1500,
+      "timeout": 2,
+      "attempts": 3,
+      "retry_delay_seconds": 0.5
+    }
+  ]
+}
+```
+
+IVT reintenta fallos transitorios de conexión, esperas de red agotadas y códigos HTTP 502, 503 o 504 distintos del esperado. Un 503 que cumple el estado solicitado se evalúa como cualquier respuesta esperada. No se reintentan fallos de certificado TLS, errores permanentes de resolución, respuestas demasiado lentas ya completadas, discrepancias JSON ni excesos de tamaño. Si se agotan los intentos, se conserva el último resultado y se continúa con el siguiente check mientras quede tiempo.
+
+- `timeout` limita las esperas de red individuales de cada intento.
+- `max_response_ms` evalúa la latencia de una respuesta HTTP completa. No incluye las esperas entre intentos.
+- `--timeout-total` acepta segundos positivos finitos, incluso fraccionarios, y comparte el plazo entre todos los checks. Se configura en la línea de comandos. Incluye el inicio del ejecutor, la validación, los intentos, las esperas y la salida. Si se omite, no hay plazo global.
 
 ## Recursos y rutas locales
 
