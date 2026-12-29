@@ -16,7 +16,8 @@ def check_filesystem(check):
     try:
         mode = Path(check["path"]).stat().st_mode
     except (FileNotFoundError, NotADirectoryError):
-        return result(check, start, "FAIL", "Local path does not exist.")
+        return result(check, start, "FAIL", "Local path does not exist.",
+                      reason_code="path_missing")
     except OSError as exc:
         return result(
             check, start, "ERROR",
@@ -34,6 +35,7 @@ def check_filesystem(check):
     return result(
         check, start, "FAIL",
         f"Local path differs from requested kind: {kind}.",
+        reason_code="path_kind_mismatch",
     )
 
 
@@ -97,6 +99,7 @@ def check_write(check):
         )
     if details["bytes_written"] != len(payload):
         return result(check, start, "FAIL", "Incomplete local write.",
+                      reason_code="incomplete_write",
                       failed_stage="write", **details)
     return result(check, start, "PASS", "Local temporary write succeeded.",
                   **details)

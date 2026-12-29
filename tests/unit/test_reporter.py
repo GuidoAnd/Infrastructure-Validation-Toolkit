@@ -25,3 +25,23 @@ def test_interactive_results(monkeypatch, capsys):
         style = f"\x1b[{ansi}m"
         assert f"{style}{status}" in table
         assert f"{style}{status}=1\x1b[0m" in summary
+
+
+def test_export_sync_failure(monkeypatch, tmp_path, caplog):
+    """Report a failed sync without leaving a partial file or secrets."""
+    import main
+
+    def fail_sync(fd):
+        raise OSError("private-storage-detail")
+
+    config = tmp_path / "config.json"
+    config.write_text(
+        '{"checks":[{"id":"local","type":"filesystem","path":"."}]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(reporter.os, "fsync", fail_sync)
+    code = main.main(["--config", str(config), "--output",
+                      str(tmp_path / "out.json")])
+    assert code == 2 and "Cannot write results" in caplog.text
+    assert "private-storage-detail" not in caplog.text
+    assert list(tmp_path.iterdir()) == [config]

@@ -256,6 +256,7 @@ def test_application_health(tmp_path, endpoint, reason):
     assert f"HTTP {code}" in proc.stdout and "expected 200" in proc.stdout
     assert details["status_code"] == code and details["expected_status"] == 200
     assert details.get("reason") == reason
+    assert record["reason_code"] == (reason or "ok")
     assert ("response_ms" in details) == (reason != "body_too_large")
     for secret in ("healthy", "degraded", "unavailable", "not json"):
         assert secret not in proc.stdout + proc.stderr + report
@@ -341,3 +342,93 @@ def test_drip_deadline(tmp_path):
             stop.set()
             server.shutdown()
             thread.join()
+
+
+def test_report_metadata(tmp_path, monkeypatch):
+    """Match the summary, ordered outcomes and explicit environment."""
+    from datetime import datetime, timedelta
+    from uuid import UUID
+
+    monkeypatch.setenv("IVT_PRIVATE_TEST", "hidden-value")
+    checks = [filesystem("missing", "absent"),
+              {"type": "disk", "id": "disk", "path": "absent",
+               "min_free_percent": 0}, filesystem("last", ".")]
+    proc = invoke(tmp_path, checks, "--environment", "pruebas",
+                  "--timeout-total", "8", "--output", "report.json")
+    assert proc.returncode == 2 and "PASS=1 FAIL=1 ERROR=1" in proc.stdout
+    text = (tmp_path / "report.json").read_text(encoding="utf-8")
+    assert "hidden-value" not in text and "IVT_PRIVATE_TEST" not in text
+    report = json.loads(text)
+    assert report["schema_version"] == "2.0"
+    assert report["ivt_version"] == "0.1.4"
+    assert UUID(report["run_id"]).version == 4
+    start = datetime.fromisoformat(report["started_at_utc"])
+    assert start.utcoffset() == timedelta(0)
+    assert report["environment"] == "pruebas"
+    assert report["summary"] == {"total": 3, "pass": 1, "fail": 1, "error": 1}
+    rows = report["results"]
+    assert [r["reason_code"] for r in rows] == [
+        "path_missing", "disk_error", "ok"
+    ]
+    assert report["duration_ms"] >= sum(r["duration_ms"] for r in rows)
+
+
+def test_legacy_report_reader(tmp_path):
+    """Compare old and new reports through the original consumer fields."""
+    fixtures = MAIN.parent / "tests" / "fixtures" / "v0.1"
+
+    def read(path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def consume(report):
+        return [(r["id"], r["status"], r.get("details", {}).get("path"))
+                for r in report["results"]]
+
+    checks = read(fixtures / "config.json")["checks"]
+    expected = consume(read(fixtures / "report.json"))
+    ids = set()
+    for name in ("first.json", "second.json"):
+        proc = invoke(tmp_path, checks, "--output", name)
+        assert proc.returncode == 0
+        report = read(tmp_path / name)
+        assert consume(report) == expected
+        assert report["environment"] is None
+        assert report["summary"] == {
+            "total": 2, "pass": 2, "fail": 0, "error": 0
+        }
+        ids.add(report["run_id"])
+    assert len(ids) == 2
+
+
+def test_sensitive_http_fields(tmp_path, endpoint):
+    """Keep request secrets and expected content out of logs and JSON."""
+    port, _, _ = endpoint
+    check = dict(http_check(port), expected_json={"secret": "private-value"},
+                 url=f"http://127.0.0.1:{port}/?token=private-token")
+    proc = invoke(tmp_path, [check], "--output", "report.json")
+    assert proc.returncode == 1
+    text = (tmp_path / "report.json").read_text(encoding="utf-8")
+    for value in ("private-token", "private-value", check["url"]):
+        assert value not in text + proc.stdout + proc.stderr
+
+
+def test_pipeline_artifacts(tmp_path):
+    """Keep each exit code and stderr even when there is no report."""
+    script = MAIN.parent / "examples" / "run_pipeline.py"
+    config = tmp_path / "input.json"
+    root = tmp_path / "runs"
+    for code, check in enumerate([filesystem("ok", "."),
+                                  filesystem("fail", "absent"), {}]):
+        config.write_text(json.dumps({"checks": [check]}), encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(script), "--config", str(config),
+             "--artifacts", str(root)], cwd=tmp_path, timeout=15,
+            capture_output=True,
+        )
+        assert proc.returncode == code
+    folders = list(root.iterdir())
+    assert len(folders) == 3
+    for folder in folders:
+        code = int((folder / "exit-code.txt").read_text(encoding="utf-8"))
+        assert (folder / "report.json").exists() == (code != 2)
+        assert bool((folder / "stderr.log").read_bytes()) == (code == 2)

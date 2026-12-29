@@ -55,6 +55,7 @@ def run_checks(checks, deadline=None):
             record = result(
                 check, start, "ERROR",
                 f"Unexpected validator error: {type(exc).__name__}.",
+                reason_code="validator_error",
             )
         if network:
             record.setdefault("details", {})["attempts_used"] = attempt

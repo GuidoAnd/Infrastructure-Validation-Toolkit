@@ -14,15 +14,36 @@ Summary: PASS=2 FAIL=1 ERROR=0
 
 Con `--output results.json`, IVT crea un informe UTF-8 y confirma la escritura con `JSON report saved to` y la ruta absoluta. El directorio de destino debe existir. Si el archivo ya existe, IVT lo conserva y devuelve el código 2. En sistemas POSIX, la publicación del informe requiere que el destino admita enlaces físicos. Para consultar solo la terminal, omite `--output`.
 
-El objeto raíz contiene la lista `results`, con un elemento por check ejecutado. Este ejemplo ilustra una ejecución de un solo check.
+El esquema 2.0 conserva la lista `results` en el orden de configuración. Los lectores de v0.1 que acceden a esa lista pueden ignorar los campos nuevos. Para leer un informe anterior, comprueba si existe `schema_version` antes de consultar los metadatos.
+
+| Campo raíz | Significado |
+| --- | --- |
+| `schema_version` | Versión del formato del informe, independiente de la versión del programa. |
+| `ivt_version` | Versión de IVT que generó el informe. |
+| `run_id` | UUID v4 que identifica la ejecución. |
+| `started_at_utc` | Fecha y hora de inicio en UTC con formato ISO 8601. |
+| `duration_ms` | Tiempo monotónico desde el análisis de los argumentos hasta el final de las comprobaciones. Incluye la carga de configuración, el arranque del ejecutor si corresponde y las esperas. Excluye la impresión y la exportación. |
+| `environment` | Etiqueta indicada mediante `--environment`, o `null` si se omite. IVT no copia variables del sistema. |
+| `summary` | `total` cuenta los resultados. `pass`, `fail` y `error` cuentan sus estados finales, incluidos los ceros. Los reintentos no incrementan el total. |
+| `results` | Lista con un resultado por comprobación. |
+
+### Ejemplo de informe
 
 ```json
 {
+  "schema_version": "2.0",
+  "ivt_version": "0.1.4",
+  "run_id": "840d9633-855e-4fab-a94c-6c567a9c93aa",
+  "started_at_utc": "2026-12-28T10:15:30.123456+00:00",
+  "duration_ms": 1250.7,
+  "environment": "pruebas",
+  "summary": {"total": 1, "pass": 1, "fail": 0, "error": 0},
   "results": [
     {
       "id": "local_cpu",
       "type": "cpu",
       "status": "PASS",
+      "reason_code": "ok",
       "message": "Local CPU usage is 23.5% over 1 s (maximum 85%).",
       "duration_ms": 1001.24,
       "details": {
@@ -35,14 +56,34 @@ El objeto raíz contiene la lista `results`, con un elemento por check ejecutado
 }
 ```
 
+### Campos de cada resultado
+
 | Campo | Significado |
 |---|---|
 | `id` | Identificador único de la entrada de configuración. |
 | `type` | Tipo de check que produjo el resultado. |
 | `status` | `PASS` si se cumple la condición, `FAIL` si se incumple o `ERROR` si la evaluación falla. |
+| `reason_code` | Código estable del motivo. Úsalo junto con `status` y `type` para clasificar el resultado desde un script. |
 | `message` | Explicación legible en inglés. Para automatizaciones, consulta `status` y los [códigos de salida](exit_codes.md). |
 | `duration_ms` | Duración total del check en milisegundos, incluidas las operaciones auxiliares. La tabla la redondea a tres decimales. |
 | `details` | Objeto opcional de mediciones y criterios. Puede faltar o contener datos parciales si la consulta falla. |
+
+## Motivos de los resultados
+
+| `reason_code` | Interpretación |
+| --- | --- |
+| `ok` | Se cumplen las condiciones del check. |
+| `validator_error` | Una excepción inesperada impidió completar el validador. |
+| `dns_failed`, `tcp_timeout`, `connection_failed`, `unreachable` | Falló la resolución TCP, venció la espera, falló la conexión o el destino es inalcanzable, respectivamente. |
+| `tcp_error` | Error local de resolución, conexión o cierre del socket. |
+| `cpu_limit_exceeded`, `memory_limit_exceeded` | El uso de CPU o memoria superó el máximo. |
+| `low_disk_space` | El espacio libre es inferior al mínimo. |
+| `cpu_error`, `memory_error`, `disk_error`, `zero_capacity` | Falló la consulta del recurso o el sistema de archivos informó capacidad cero. |
+| `path_missing`, `path_kind_mismatch`, `filesystem_error` | La ruta falta, tiene otro tipo o no se pudo inspeccionar. |
+| `read_failed`, `write_failed`, `incomplete_write` | Falló el acceso solicitado o se escribió solo parte de la muestra. |
+| `read_error`, `write_error` | Un error operativo impidió evaluar el acceso. Consulta `details.failed_stage`. |
+
+En fallos HTTP, `reason_code` conserva el valor de `details.reason`. La sección «Interpretar un fallo HTTP» describe cada valor.
 
 ## Campos de details
 

@@ -25,17 +25,22 @@ def check_tcp(check):
         return result(
             check, start, "FAIL",
             "TCP hostname could not be resolved.",
+            reason_code="dns_failed",
             retryable=exc.errno == socket.EAI_AGAIN,
         )
     except (TimeoutError, ConnectionError) as exc:
         return result(
             check, start, "FAIL",
-            f"TCP connection failed: {type(exc).__name__}", retryable=True,
+            f"TCP connection failed: {type(exc).__name__}",
+            reason_code=("tcp_timeout" if isinstance(exc, TimeoutError)
+                         else "connection_failed"),
+            retryable=True,
         )
     except OSError as exc:
         if exc.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH):
             return result(check, start, "FAIL",
-                          "TCP endpoint is unreachable.", retryable=True)
+                          "TCP endpoint is unreachable.",
+                          reason_code="unreachable", retryable=True)
         return result(
             check, start, "ERROR",
             f"Cannot evaluate TCP: {type(exc).__name__}",
