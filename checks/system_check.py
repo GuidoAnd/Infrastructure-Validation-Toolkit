@@ -25,6 +25,7 @@ def check_cpu(check):
     return result(
         check, start, "PASS" if usage <= limit else "FAIL",
         f"Local CPU usage is {usage}% over {interval} s (maximum {limit}%).",
+        reason_code="ok" if usage <= limit else "cpu_limit_exceeded",
         usage_percent=usage, max_usage_percent=limit,
         interval_seconds=interval,
     )
@@ -44,6 +45,8 @@ def check_memory(check):
     limit = check["max_usage_percent"]
     return result(check, start, "PASS" if usage <= limit else "FAIL",
                   f"Local memory usage is {usage}% (maximum {limit}%).",
+                  reason_code=("ok" if usage <= limit
+                               else "memory_limit_exceeded"),
                   usage_percent=usage, max_usage_percent=limit,
                   total_gb=memory.total / BYTES_PER_GB,
                   available_gb=memory.available / BYTES_PER_GB)
@@ -91,12 +94,13 @@ def check_disk(check):
     if usage.total == 0:
         return result(
             check, start, "ERROR", "Local filesystem reports zero capacity.",
-            total_gb=0.0,
+            reason_code="zero_capacity", total_gb=0.0,
         )
     free = 100 * usage.free / usage.total
     limit = check["min_free_percent"]
     return result(check, start, "PASS" if free >= limit else "FAIL",
                   f"Local disk has {free:.2f}% free (minimum {limit}%).",
+                  reason_code="ok" if free >= limit else "low_disk_space",
                   free_percent=free, min_free_percent=limit,
                   total_gb=usage.total / BYTES_PER_GB,
                   **_disk_location(check["path"]))

@@ -16,7 +16,7 @@ Cuando vence `--timeout-total`, IVT devuelve `2` y escribe `deadline_exceeded` e
 
 ## Consultar el código desde un script
 
-Guarda el código inmediatamente después de ejecutar IVT.
+Guarda el código inmediatamente después de ejecutar IVT. El [ejemplo de pipeline](utilities.md) conserva el código y la salida de error aunque falte el informe.
 
 En Bash, captura el estado incluso si el script tiene activo `set -e`.
 

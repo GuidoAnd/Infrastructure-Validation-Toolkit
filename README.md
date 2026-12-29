@@ -39,11 +39,11 @@ Desde la raíz del repositorio, ejecuta las comprobaciones y guarda el informe c
 python main.py --config config.example.json --output results.json
 ```
 
-La opción `--config` indica qué configuración usar. Con `--output`, IVT guarda la lista `results` en un archivo JSON sin sobrescribir informes existentes. Omite esta opción para ver los resultados solo en la terminal.
+La opción `--config` indica qué configuración usar. Con `--output`, IVT guarda un informe JSON con el identificador de ejecución, el resumen y la lista `results`, sin sobrescribir informes existentes. Omite esta opción para ver los resultados solo en la terminal.
 
 ## Documentación
 
-- La guía de [utilidades](docs/utilidades.md) explica cómo validar la configuración, comprobar la salud de una aplicación y ajustar los plazos, límites y reintentos.
+- La guía de [utilidades](docs/utilities.md) explica cómo validar la configuración, comprobar la salud de una aplicación y ajustar los plazos, límites y reintentos. También incluye un ejemplo para pipelines.
 - [Configuración](docs/config.md) detalla los campos obligatorios y los valores predeterminados.
 - [Resultados](docs/output.md) describe la salida en terminal y el informe JSON.
 - [Códigos de salida](docs/exit_codes.md) explica cómo interpretar una ejecución desde un script.
@@ -67,3 +67,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 | v0.1.1 | Verificada | Validación de la configuración con `--validate-only`. |
 | v0.1.2 | Verificada | Código HTTP recibido y esperado, comparación de campos JSON y límite de tamaño de respuesta. |
 | v0.1.3 | Verificada | Plazo global y reintentos configurables para HTTP y TCP. |
+| v0.1.4 | Verificada | Informes JSON con metadatos, resumen y motivos por comprobación. |

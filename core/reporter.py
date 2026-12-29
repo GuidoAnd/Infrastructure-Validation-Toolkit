@@ -1,11 +1,13 @@
 """Render human-readable results and export the same records as JSON."""
 
 from collections import Counter
+from datetime import UTC, datetime
 import json
 import os
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
+from uuid import uuid4
 
 from rich import box
 from rich.console import Console
@@ -13,6 +15,7 @@ from rich.table import Table
 from rich.text import Text
 
 from core.deadline import remaining
+from core.models import IVT_VERSION
 
 
 def _display(text):
@@ -21,6 +24,17 @@ def _display(text):
     if not encoding:
         return text
     return text.encode(encoding, "backslashreplace").decode(encoding)
+
+
+def summarize(results):
+    """Count final outcomes once per check, including zero counts."""
+    counts = Counter(item["status"] for item in results)
+    return {
+        "total": len(results),
+        "pass": counts["PASS"],
+        "fail": counts["FAIL"],
+        "error": counts["ERROR"],
+    }
 
 
 def print_results(results):
@@ -48,20 +62,32 @@ def print_results(results):
                 line += " " + json.dumps(item["details"])
             print(_display(line))
 
-    counts = Counter(item["status"] for item in results)
+    counts = summarize(results)
     summary = Text("Summary:")
     for status, style in styles.items():
         summary.append(" ")
-        summary.append(f"{status}={counts[status]}", style=style)
+        summary.append(f"{status}={counts[status.lower()]}", style=style)
     if console.is_terminal:
         console.print(summary)
     else:
         print(summary.plain, flush=True)
 
 
-def export_results(path, results, deadline=None):
+def export_results(path, results, deadline=None, *, environment=None,
+                   started_at=None, duration_ms=None):
     """Publish a complete report without replacing an existing destination."""
-    payload = json.dumps({"results": results}, indent=2, allow_nan=False)
+    report = {
+        "schema_version": "2.0",
+        "ivt_version": IVT_VERSION,
+        "run_id": str(uuid4()),
+        "started_at_utc": (started_at or datetime.now(UTC)).isoformat(),
+        "duration_ms": (duration_ms if duration_ms is not None else
+                        sum(item["duration_ms"] for item in results)),
+        "environment": environment,
+        "summary": summarize(results),
+        "results": results,
+    }
+    payload = json.dumps(report, indent=2, allow_nan=False)
     with NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, delete_on_close=False
     ) as output:

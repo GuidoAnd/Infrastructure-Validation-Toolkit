@@ -1,10 +1,11 @@
 """Command-line entry point for the Infrastructure Validation Toolkit."""
 
 import argparse
+from datetime import UTC, datetime
 import logging
 import math
 from pathlib import Path
-from time import monotonic
+from time import monotonic, monotonic_ns
 
 from core.config_loader import ConfigError, load_checks
 from core.deadline import DeadlineExceeded, remaining
@@ -13,6 +14,12 @@ from core.deadline import DeadlineExceeded, remaining
 # Reserve separate child exit codes so a worker crash (1) cannot mean FAIL.
 _WORKER_CODES = {0: 10, 1: 11, 2: 12}
 _WORKER_TIMEOUT = 13
+
+
+def _environment(value):
+    if not value.strip() or not value.isprintable():
+        raise argparse.ArgumentTypeError("expected a printable label")
+    return value.strip()
 
 
 def _positive_seconds(value):
@@ -65,11 +72,15 @@ def main(argv=None):
                         help="JSON file containing the checks to execute")
     parser.add_argument("--timeout-total", type=_positive_seconds,
                         metavar="SECONDS", help="limit the entire run")
+    parser.add_argument("--environment", type=_environment, metavar="LABEL",
+                        help="label the environment in the JSON report")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--output", type=Path, help="create a new JSON report")
     mode.add_argument("--validate-only", action="store_true",
                       help="validate the configuration without running checks")
     args = parser.parse_args(argv)
+    args.started_at = datetime.now(UTC)
+    args.start_ns = monotonic_ns()
     logging.basicConfig(format="%(levelname)s: %(message)s")
     if args.timeout_total is None:
         return _execute(args, None)
@@ -102,11 +113,16 @@ def _execute(args, deadline):
 
     results = run_checks(checks, deadline)
     remaining(deadline)
+    finished_ns = monotonic_ns()
     try:
         print_results(results)
         if args.output is not None:
             remaining(deadline)
-            export_results(args.output, results, deadline)
+            export_results(
+                args.output, results, deadline, environment=args.environment,
+                started_at=args.started_at,
+                duration_ms=(finished_ns - args.start_ns) / 1_000_000,
+            )
     except FileExistsError:
         logger.error("Output already exists. Choose a new report path.")
         return 2
