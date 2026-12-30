@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from core.models import DEFAULT_TIMEOUT_SECONDS
+from ivt.core.models import DEFAULT_TIMEOUT_SECONDS
 
 
 class ConfigError(ValueError):

@@ -6,8 +6,8 @@ from unittest.mock import patch
 import psutil
 import pytest
 
-from checks.system_check import check_cpu
-from core.config_loader import ConfigError, load_checks
+from ivt.checks.system_check import check_cpu
+from ivt.core.config_loader import ConfigError, load_checks
 
 
 def _load_cpu(tmp_path, **options):

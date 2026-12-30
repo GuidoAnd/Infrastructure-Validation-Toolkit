@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import psutil
 import pytest
 
-from checks.system_check import check_disk, check_memory
+from ivt.checks.system_check import check_disk, check_memory
 
 MEMORY = {"id": "ram", "type": "memory", "max_usage_percent": 90}
 DISK = {"id": "disk-a", "type": "disk", "path": ".", "min_free_percent": 10}

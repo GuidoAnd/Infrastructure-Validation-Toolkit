@@ -7,8 +7,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from checks.tcp_check import check_tcp
-from core.config_loader import ConfigError, load_checks
+from ivt.checks.tcp_check import check_tcp
+from ivt.core.config_loader import ConfigError, load_checks
 
 CHECK = {"id": "tcp-a", "type": "tcp", "host": "localhost", "port": 1234}
 

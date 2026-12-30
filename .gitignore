@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 *.log
 /results.json
+
+/build/
+/dist/
+*.egg-info/

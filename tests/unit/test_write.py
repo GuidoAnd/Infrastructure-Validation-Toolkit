@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from checks.filesystem_check import check_write
+from ivt.checks.filesystem_check import check_write
 
 
 def _check(path):
@@ -47,7 +47,7 @@ def test_invalid_directory(tmp_path, is_file):
 ])
 def test_sync_failure(tmp_path, error, status):
     """Clean up after a failed sync and skip reading."""
-    with patch("checks.filesystem_check.os.fsync", side_effect=error):
+    with patch("ivt.checks.filesystem_check.os.fsync", side_effect=error):
         record = _check(tmp_path)
     assert record["status"] == status
     assert record["details"]["failed_stage"] == "write"
@@ -57,8 +57,8 @@ def test_sync_failure(tmp_path, error, status):
 
 def test_short_write(tmp_path):
     """Fail on a partial write and release the temporary file."""
-    with patch("checks.filesystem_check.TemporaryFile") as factory, \
-            patch("checks.filesystem_check.os.fsync"):
+    with patch("ivt.checks.filesystem_check.TemporaryFile") as factory, \
+            patch("ivt.checks.filesystem_check.os.fsync"):
         probe = factory.return_value.__enter__.return_value
         probe.write.return_value = 1
         record = _check(tmp_path)

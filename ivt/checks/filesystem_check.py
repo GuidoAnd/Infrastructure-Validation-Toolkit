@@ -7,7 +7,7 @@ import stat
 from tempfile import TemporaryFile
 from time import monotonic_ns
 
-from core.models import elapsed_ms, result
+from ivt.core.models import elapsed_ms, result
 
 
 def check_filesystem(check):

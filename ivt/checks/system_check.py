@@ -6,7 +6,7 @@ from time import monotonic_ns
 
 import psutil
 
-from core.models import result
+from ivt.core.models import result
 
 BYTES_PER_GB = 1_000_000_000
 

@@ -32,7 +32,7 @@ El esquema 2.0 conserva la lista `results` en el orden de configuración. Los le
 ```json
 {
   "schema_version": "2.0",
-  "ivt_version": "0.1.4",
+  "ivt_version": "0.1.5",
   "run_id": "840d9633-855e-4fab-a94c-6c567a9c93aa",
   "started_at_utc": "2026-12-28T10:15:30.123456+00:00",
   "duration_ms": 1250.7,

@@ -4,7 +4,7 @@ import errno
 import socket
 from time import monotonic_ns
 
-from core.models import DEFAULT_TIMEOUT_SECONDS, result
+from ivt.core.models import DEFAULT_TIMEOUT_SECONDS, result
 
 
 def check_tcp(check):

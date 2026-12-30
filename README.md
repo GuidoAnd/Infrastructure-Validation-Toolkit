@@ -27,7 +27,7 @@ python -m pip install -r requirements-dev.txt
 python -c "import requests, psutil, rich, pytest"
 ```
 
-Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `requests` para HTTP, `psutil` para las métricas locales y `rich` para presentar los resultados en la terminal. Las pruebas usan `pytest`. Ambos archivos fijan las versiones de las dependencias directas.
+Para un entorno de ejecución basta con instalar `requirements.txt`. IVT usa `requests` para HTTP, `psutil` para las métricas locales y `rich` para presentar los resultados en la terminal. Las pruebas usan `pytest`. Ambos archivos fijan las versiones directas y transitivas.
 
 ## Ejecución
 
@@ -43,6 +43,7 @@ La opción `--config` indica qué configuración usar. Con `--output`, IVT guard
 
 ## Documentación
 
+- [Empaquetado](docs/packaging.md) explica cómo regenerar los bloqueos y construir el wheel que incluye el comando `ivt`.
 - La guía de [utilidades](docs/utilities.md) explica cómo validar la configuración, comprobar la salud de una aplicación y ajustar los plazos, límites y reintentos. También incluye un ejemplo para pipelines.
 - [Configuración](docs/config.md) detalla los campos obligatorios y los valores predeterminados.
 - [Resultados](docs/output.md) describe la salida en terminal y el informe JSON.
@@ -68,3 +69,4 @@ La opción `-vvv` aumenta el nivel de detalle de la salida de pytest. Para ejecu
 | v0.1.2 | Verificada | Código HTTP recibido y esperado, comparación de campos JSON y límite de tamaño de respuesta. |
 | v0.1.3 | Verificada | Plazo global y reintentos configurables para HTTP y TCP. |
 | v0.1.4 | Verificada | Informes JSON con metadatos, resumen y motivos por comprobación. |
+| v0.1.5 | Verificada | Paquete instalable, comando `ivt` y dependencias bloqueadas. |

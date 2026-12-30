@@ -7,7 +7,7 @@ from time import monotonic_ns
 
 import requests
 
-from core.models import DEFAULT_TIMEOUT_SECONDS, elapsed_ms, result
+from ivt.core.models import DEFAULT_TIMEOUT_SECONDS, elapsed_ms, result
 
 
 def _skip_redirect_preparation(response, **kwargs):
