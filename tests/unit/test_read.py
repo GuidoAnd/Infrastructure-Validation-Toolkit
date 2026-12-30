@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from checks.filesystem_check import check_read
+from ivt.checks.filesystem_check import check_read
 
 
 def _check(path):
@@ -18,7 +18,7 @@ def test_read_sample(tmp_path, size):
     path = tmp_path / "input"
     payload = b"x" * size
     path.write_bytes(payload)
-    with patch("checks.filesystem_check.TemporaryFile") as factory:
+    with patch("ivt.checks.filesystem_check.TemporaryFile") as factory:
         record = _check(path)
     factory.assert_not_called()
     assert record["status"] == "PASS"

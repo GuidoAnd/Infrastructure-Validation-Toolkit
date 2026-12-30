@@ -14,8 +14,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from core.deadline import remaining
-from core.models import IVT_VERSION
+from ivt import __version__
+from ivt.core.deadline import remaining
 
 
 def _display(text):
@@ -78,7 +78,7 @@ def export_results(path, results, deadline=None, *, environment=None,
     """Publish a complete report without replacing an existing destination."""
     report = {
         "schema_version": "2.0",
-        "ivt_version": IVT_VERSION,
+        "ivt_version": __version__,
         "run_id": str(uuid4()),
         "started_at_utc": (started_at or datetime.now(UTC)).isoformat(),
         "duration_ms": (duration_ms if duration_ms is not None else

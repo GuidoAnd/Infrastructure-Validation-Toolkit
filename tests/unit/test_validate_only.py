@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from core import runner
+from ivt.core import runner
 from main import main
 
 

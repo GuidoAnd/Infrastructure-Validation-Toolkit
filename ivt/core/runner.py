@@ -4,12 +4,14 @@ import logging
 from time import monotonic_ns, sleep
 from traceback import extract_tb
 
-from checks.filesystem_check import check_filesystem, check_read, check_write
-from checks.http_check import check_http
-from checks.system_check import check_cpu, check_disk, check_memory
-from checks.tcp_check import check_tcp
-from core.deadline import DeadlineExceeded, remaining
-from core.models import elapsed_ms, result
+from ivt.checks.filesystem_check import (
+    check_filesystem, check_read, check_write,
+)
+from ivt.checks.http_check import check_http
+from ivt.checks.system_check import check_cpu, check_disk, check_memory
+from ivt.checks.tcp_check import check_tcp
+from ivt.core.deadline import DeadlineExceeded, remaining
+from ivt.core.models import elapsed_ms, result
 
 
 _HANDLERS = {

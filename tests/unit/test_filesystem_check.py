@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from checks.filesystem_check import check_filesystem
+from ivt.checks.filesystem_check import check_filesystem
 
 
 @pytest.mark.parametrize("path,kind,status", [

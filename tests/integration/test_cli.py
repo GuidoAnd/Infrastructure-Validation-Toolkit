@@ -13,6 +13,8 @@ from time import monotonic
 import psutil
 import pytest
 
+from ivt import __version__
+
 
 MAIN = Path(__file__).resolve().parents[2] / "main.py"
 
@@ -360,7 +362,7 @@ def test_report_metadata(tmp_path, monkeypatch):
     assert "hidden-value" not in text and "IVT_PRIVATE_TEST" not in text
     report = json.loads(text)
     assert report["schema_version"] == "2.0"
-    assert report["ivt_version"] == "0.1.4"
+    assert report["ivt_version"] == __version__
     assert UUID(report["run_id"]).version == 4
     start = datetime.fromisoformat(report["started_at_utc"])
     assert start.utcoffset() == timedelta(0)

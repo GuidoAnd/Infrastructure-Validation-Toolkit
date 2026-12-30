@@ -2,7 +2,7 @@
 
 from rich.console import Console
 
-from core import reporter
+from ivt.core import reporter
 
 
 def test_interactive_results(monkeypatch, capsys):

@@ -8,9 +8,9 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from checks import http_check, tcp_check
-from core import deadline, models, runner
-from core.config_loader import ConfigError, load_checks
+from ivt.checks import http_check, tcp_check
+from ivt.core import deadline, models, runner
+from ivt.core.config_loader import ConfigError, load_checks
 from main import main
 
 
@@ -154,7 +154,7 @@ def test_permanent_dns_failure(monkeypatch, clock, kind):
 
 def test_expired_export(tmp_path, clock):
     """An expired deadline must prevent publication and clean the temporary."""
-    from core.reporter import export_results
+    from ivt.core.reporter import export_results
 
     with pytest.raises(deadline.DeadlineExceeded):
         export_results(tmp_path / "report.json", [], deadline=0)

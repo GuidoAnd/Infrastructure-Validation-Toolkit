@@ -2,7 +2,6 @@
 
 from time import monotonic_ns
 
-IVT_VERSION = "0.1.4"
 DEFAULT_TIMEOUT_SECONDS = 5
 
 

@@ -8,9 +8,9 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from checks import http_check
-from core import models
-from core.config_loader import ConfigError, load_checks
+from ivt.checks import http_check
+from ivt.core import models
+from ivt.core.config_loader import ConfigError, load_checks
 
 
 @pytest.fixture

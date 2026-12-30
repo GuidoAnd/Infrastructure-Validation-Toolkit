@@ -8,7 +8,7 @@ La prioridad indica el impacto potencial de cada limitación al usar los resulta
 
 El parámetro `timeout` de Requests se aplica a la conexión y a las esperas entre lecturas. Si el servidor sigue enviando datos antes de agotar cada espera, la petición puede durar más que el timeout configurado. IVT evalúa `max_response_ms` cuando termina de recibir el cuerpo. Superar ese umbral durante la descarga no cancela la petición.
 
-Los checks se ejecutan en orden. Mientras una petición siga activa, los siguientes esperan. Antes de usar IVT como condición de despliegue, define una duración máxima para el paso del pipeline y cómo tratar su cancelación. [Implementación HTTP](../checks/http_check.py)
+Los checks se ejecutan en orden. Mientras una petición siga activa, los siguientes esperan. Antes de usar IVT como condición de despliegue, define una duración máxima para el paso del pipeline y cómo tratar su cancelación. [Implementación HTTP](../ivt/checks/http_check.py)
 
 ### Plazo global y cierre
 
@@ -20,11 +20,11 @@ El tiempo observado desde fuera incluye el arranque del intérprete y la recogid
 
 ### Memoria necesaria para HTTP
 
-IVT lee por bloques y conserva el cuerpo para analizarlo solo cuando se solicita `expected_json`. Sin `max_body_bytes`, el tamaño admitido es ilimitado. Para respuestas de salud pequeñas se recomienda comenzar con 65 536 bytes. El límite se aplica al cuerpo descomprimido. El consumo total de memoria también incluye los búferes de lectura y los objetos creados al interpretar el JSON. [Implementación HTTP](../checks/http_check.py)
+IVT lee por bloques y conserva el cuerpo para analizarlo solo cuando se solicita `expected_json`. Sin `max_body_bytes`, el tamaño admitido es ilimitado. Para respuestas de salud pequeñas se recomienda comenzar con 65 536 bytes. El límite se aplica al cuerpo descomprimido. El consumo total de memoria también incluye los búferes de lectura y los objetos creados al interpretar el JSON. [Implementación HTTP](../ivt/checks/http_check.py)
 
 ### Memoria en contenedores
 
-En Docker o Podman, `psutil.virtual_memory()` puede informar de la memoria del host. Un contenedor próximo a su límite de cgroups podría obtener `PASS` si el host aún dispone de suficiente memoria. Contrasta `total_gb`, `available_gb` y `usage_percent` con los límites y las métricas del contenedor antes de usar `max_usage_percent` para tomar decisiones. [Métricas del sistema](../checks/system_check.py)
+En Docker o Podman, `psutil.virtual_memory()` puede informar de la memoria del host. Un contenedor próximo a su límite de cgroups podría obtener `PASS` si el host aún dispone de suficiente memoria. Contrasta `total_gb`, `available_gb` y `usage_percent` con los límites y las métricas del contenedor antes de usar `max_usage_percent` para tomar decisiones. [Métricas del sistema](../ivt/checks/system_check.py)
 
 ### Reproducibilidad de la instalación
 
@@ -38,17 +38,17 @@ Una respuesta HTTP aceptada o una conexión TCP establecida acredita la condici�
 
 ### Identificación del almacenamiento
 
-Los campos `partition`, `disk_name` y `mountpoint` son datos auxiliares. En LVM, RAID, overlayfs o entornos virtualizados pueden identificar un volumen lógico, una capa o un dispositivo virtual. El almacenamiento puede abarcar varios discos físicos. Si falta información de montaje, estos campos pueden valer `null`. [Consulta de disco](../checks/system_check.py)
+Los campos `partition`, `disk_name` y `mountpoint` son datos auxiliares. En LVM, RAID, overlayfs o entornos virtualizados pueden identificar un volumen lógico, una capa o un dispositivo virtual. El almacenamiento puede abarcar varios discos físicos. Si falta información de montaje, estos campos pueden valer `null`. [Consulta de disco](../ivt/checks/system_check.py)
 
 ### Lectura y escritura
 
-El check `read` lee hasta 4096 bytes desde el inicio de un archivo regular. Un archivo vacío y legible puede devolver `PASS`. El check `write` escribe tres bytes en un archivo temporal, sincroniza y cierra el archivo. Cada check evalúa una operación independiente. El tamaño de estas muestras y la caché del sistema limitan su utilidad para estimar el rendimiento sostenido. [Acceso a archivos](../checks/filesystem_check.py)
+El check `read` lee hasta 4096 bytes desde el inicio de un archivo regular. Un archivo vacío y legible puede devolver `PASS`. El check `write` escribe tres bytes en un archivo temporal, sincroniza y cierra el archivo. Cada check evalúa una operación independiente. El tamaño de estas muestras y la caché del sistema limitan su utilidad para estimar el rendimiento sostenido. [Acceso a archivos](../ivt/checks/filesystem_check.py)
 
 ### Interrupción de la exportación JSON
 
 IVT escribe y sincroniza un temporal en el directorio solicitado. Cuando termina, publica el archivo completo mediante un enlace físico en POSIX o un cambio de nombre en Windows. Si el destino ya existe, lo conserva. En POSIX, un sistema de archivos sin soporte para enlaces físicos puede impedir la publicación.
 
-Una terminación abrupta antes de la publicación puede dejar un temporal huérfano y la ruta final libre. Si el proceso termina después de publicar, el informe puede existir aunque falte la confirmación en pantalla. Comprueba el destino antes de reintentar. La persistencia de la entrada del directorio ante un corte de energía depende del sistema de archivos. [Exportación JSON](../core/reporter.py)
+Una terminación abrupta antes de la publicación puede dejar un temporal huérfano y la ruta final libre. Si el proceso termina después de publicar, el informe puede existir aunque falte la confirmación en pantalla. Comprueba el destino antes de reintentar. La persistencia de la entrada del directorio ante un corte de energía depende del sistema de archivos. [Exportación JSON](../ivt/core/reporter.py)
 
 ### Codificación de la terminal
 
